@@ -257,6 +257,13 @@ def gates(limits: Limits, m: Measurements, pair: Difference, groups: list[Slice]
         checks.append(
             gate("worst_slice_delta", min(eligible, default=None), ">=", -limits.max_slice_drop)
         )
+    if limits.max_group_gap is not None:
+        by_field: dict[str, list[float]] = defaultdict(list)
+        for group in groups:
+            if group.cases >= limits.min_slice_size:
+                by_field[group.field].append(group.rate)
+        gaps = [max(rates) - min(rates) for rates in by_field.values() if len(rates) >= 2]
+        checks.append(gate("group_gap", max(gaps, default=None), "<=", limits.max_group_gap))
     for key in ("cost_usd", "p95_ms", "steps", "tokens", "review_rate", "operating_usd"):
         limit = getattr(limits, "max_" + key)
         if limit is not None:

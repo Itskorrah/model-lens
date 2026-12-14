@@ -183,11 +183,12 @@ class Prediction(Record):
 class Limits(Record):
     """All configured limits are conjunctive and missing measurements fail closed."""
 
-    min_pass_rate: Rate = 0.0
+    min_pass_rate: Rate = 0.90
     max_drop: Rate = 0.0
     max_regressions: Count | None = None
     min_delta_lower: float | None = Field(default=None, ge=-1, le=1)
     max_slice_drop: Rate | None = None
+    max_group_gap: Rate | None = None
     min_slice_size: int = Field(default=5, ge=1)
     min_cases: int = Field(default=1, ge=1)
     max_cost_usd: Amount | None = None

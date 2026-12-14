@@ -73,8 +73,10 @@ def validate_design(
                 counts[case.features[field]] += 1
     if suite.route_features and "tune" not in seen.values():
         raise ValueError("route_features need tuning cases")
-    if suite.limits.max_slice_drop is not None and not any(c.groups for c in cases):
-        raise ValueError("max_slice_drop needs groups on cases")
+    if (
+        suite.limits.max_slice_drop is not None or suite.limits.max_group_gap is not None
+    ) and not any(c.groups for c in cases):
+        raise ValueError("group limits need groups on cases")
     eligible = sum(
         1
         for counts in values.values()

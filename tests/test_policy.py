@@ -117,6 +117,7 @@ def test_repeats_resource_coverage_critical_and_group_gates():
         )
 
     limits = Limits(
+        min_pass_rate=0.75,
         max_cost_usd=0.01,
         max_p95_ms=20,
         max_regressions=0,

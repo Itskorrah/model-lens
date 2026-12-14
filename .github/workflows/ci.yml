@@ -5,12 +5,16 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+  workflow_call:
+
+env:
+  PYTHONUTF8: '1'
 
 permissions:
   contents: read
 
 concurrency:
-  group: test-${{ github.ref }}
+  group: test-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -35,5 +39,29 @@ jobs:
       - run: uv sync --locked
       - run: uv run --no-sync ruff check .
       - run: uv run --no-sync ruff format --check .
-      - run: uv run --no-sync pytest -q --cov
+      - run: uv run --no-sync mypy
+      - run: uv run --no-sync pytest -q --cov --cov-fail-under=88
       - run: uv build
+      - run: uv run --no-sync model-lens demo --ci -o lens-runs/ci
+      - run: uv run --no-sync model-lens verify lens-runs/ci
+
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: '0.13.9'
+          python-version: '3.13'
+      - run: uv sync --locked --group browser
+      - run: uv run --no-sync playwright install --with-deps chromium webkit
+      - run: uv run --no-sync pytest -m browser -q
+        env:
+          LENS_BROWSER: '1'
+      - run: uv run --no-sync pytest -m browser -q
+        env:
+          LENS_BROWSER: '1'
+          LENS_BROWSER_ENGINE: webkit
