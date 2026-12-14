@@ -79,6 +79,7 @@ Wrap a trusted callable in a file such as `adapter.py`. A `Request` carries only
 ```python
 from modellens import Citation, Document, Prediction, Trace
 
+
 def predict(request):
     trace = Trace(agent="router")
     catalogue = {"cedar": "Support"}
@@ -152,10 +153,10 @@ Register a Python function by name. Scorers receive copies of the case and predi
 ```python
 from modellens import Case, Check, Prediction, Suite, System, evaluate, analyze
 
-suite = Suite(name="Tolerance", baseline="rounding",
-              checks=[Check(kind="custom", value="near")])
+suite = Suite(name="Tolerance", baseline="rounding", checks=[Check(kind="custom", value="near")])
 run = evaluate(
-    suite, [Case(id="a", input=1.24, expected=1.24)],
+    suite,
+    [Case(id="a", input=1.24, expected=1.24)],
     [System("rounding", lambda r: Prediction(output=round(r.input, 1)), "1")],
     scorers={"near": lambda c, p: abs(c.expected - p.output) <= 0.05},
 )
