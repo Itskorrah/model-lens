@@ -1,0 +1,54 @@
+# Architecture and design choices
+
+[Integration guide](guide.md) · [Decision rules](methodology.md) · [Case study](case-study.md)
+
+## Where Model Lens fits
+
+The starting point was a repository review question. A change saves model calls but breaks a few cases. Can someone reproduce that decision from files, identify the exact regressions and try the chosen route in their application?
+
+The ecosystem already offers several useful ways to work. [Langfuse](https://langfuse.com/docs/evaluation/experiments/data-model) connects dataset runs to observations. [MLflow](https://mlflow.org/docs/latest/genai/eval-monitor/) covers evaluation and monitoring. [Promptfoo](https://www.promptfoo.dev/docs/configuration/guide/) supports declarative tests. [Inspect](https://inspect.aisi.org.uk/tutorial.html) structures tasks around datasets, solvers and scorers. [DSPy MIPROv2](https://dspy.ai/api/optimizers/MIPROv2/) searches prompt instructions and demonstrations. [Evidently](https://docs.evidentlyai.com/metrics/preset_data_drift) offers distribution drift tests.
+
+Model Lens focuses on a narrower workflow. Export paired observations from an existing stack, measure a simple alternative alongside a model, search a small set of auditable routing choices, and carry the same decision from a local HTML file to CI. Keep your tracing backend for long-lived spans, your training pipeline for fitting models and a specialist optimiser for generating candidates. Integration with those products is via user-supplied observations or Python code. No native connector or head-to-head performance advantage is claimed.
+
+## Execution path
+
+```mermaid
+flowchart LR
+  A[Cases + checks] --> B[Validate design]
+  P[Replay / Python / chat] --> B
+  B --> C[Execute and score attempts]
+  C --> D[Complete paired matrix]
+  D --> E[Tuning rows]
+  E --> F[Lock one policy]
+  D --> G[Test rows]
+  F --> H[Verify limits]
+  G --> H
+  H --> I[HTML + JSON + CI decision]
+  I --> J[Bind to live components]
+  J --> K[Fresh evaluation]
+  I --> L[Compare or monitor saved runs]
+```
+
+| Boundary | Responsibility |
+| --- | --- |
+| [Models](../src/modellens/models.py) and [adapters](../src/modellens/adapters.py) | Strict Pydantic contracts, file joins and explicit execution permissions. Unknown fields fail validation. |
+| [Engine](../src/modellens/engine.py) and [trace](../src/modellens/trace.py) | Deliver a request without expected labels, record attempts and isolate scoring from predictor mutations. |
+| [Checks](../src/modellens/checks.py) and [classification](../src/modellens/classification.py) | Independently score outputs, actions, retrieval and referrals. Preserve unclassifiable observations. |
+| [Analysis](../src/modellens/analysis.py) and [statistics](../src/modellens/stats.py) | Collapse repeats by case, retain per-attempt resources and evaluate paired limits. |
+| [Optimisation](../src/modellens/optimize.py) | Enumerate constant and single-condition policies, select with tuning rows only, check held-out evidence and bind versioned components. |
+| [Bundles](../src/modellens/bundle.py) and [rendering](../src/modellens/render.py) | Build in a temporary sibling directory and rename on success. Render local HTML, hash files and recompute results on verification. |
+| [Monitoring](../src/modellens/monitor.py) | Track labelled windows in supplied order, keeping the first fixed. |
+| [CLI](../src/modellens/cli.py) and [action](../action.yml) | Use the same Python decision logic from terminals and CI. The browser filters and explains saved evidence. |
+
+### Identity and trust
+
+The dataset ID covers ordered case content. The contract ID covers suite configuration. The test ID sorts test cases by ID and includes checks, classification and repeats. This lets two historical runs be paired after reordering while rejecting label drift. The run ID covers the full recorded run including observations and creation time. A new execution should have its own ID. These are SHA-256 digests of canonical JSON.
+
+The caller supplies meaningful system revisions. Replay files are hashed, Python file adapters include file content and function name, and chat configuration is fingerprinted without the API key. Python dependencies, external data, tool state or remote model weights can change independently. Preserve an environment lock and record external versions. Policy binding checks component names and revision strings. The application owner remains responsible for their truth.
+
+### Trade-offs
+
+- Python 3.11+ provides TOML support and works in the same process as many ML pipelines. The core requires Pydantic and jsonschema. Model training and browser testing are optional dependencies.
+- All observations are kept in memory. Execution scales with cases × systems × attempts. Searching adds roughly policies × tuning observations plus group and classification work. Use representative batches, limit feature cardinality and avoid embedding large or sensitive documents. A self-contained report also loads into browser memory.
+- A shallow rule is reviewable and can be bound without a separate serving stack. It cannot optimise arbitrary multi-stage interactions. A full matrix can be expensive and assumes comparable conditions across systems.
+- Replay is suitable for CI without credentials. Live code is a trusted extension point. The evaluator does not isolate hostile code, operate a hosted registry, collect continuous telemetry, schedule jobs or deploy changes. See [security boundaries](../SECURITY.md).
