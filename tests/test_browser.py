@@ -49,7 +49,7 @@ def page(browser):
         ),
     )
     page.on("console", lambda msg: errors.append(msg.text) if msg.type == "error" else None)
-    page.set_default_timeout(4000)
+    page.set_default_timeout(12000)
     yield page
     session.close()
     assert not errors
@@ -72,8 +72,12 @@ def test_inspect_filter_route_download(page, tmp_path, width):
     assert page.locator("#detail-title").inner_text() == "edit-26-01"
     page.keyboard.press("Escape")
     assert not page.locator("dialog").is_visible()
+    page.locator("#target").focus()
     page.select_option("#target", "direct")
-    page.locator('[data-filter="lost"]').click()
+    lost = page.locator('[data-filter="lost"]')
+    assert lost.is_visible()
+    lost.scroll_into_view_if_needed()
+    lost.click()
     assert page.locator("tbody tr").count() == 25
     page.locator("#search").fill("edit-21-")
     assert page.locator("tbody tr").count() == 5

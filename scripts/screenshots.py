@@ -13,7 +13,7 @@ def capture(report: Path, folder: Path) -> None:
     with sync_playwright() as p:
         browser = p.chromium.launch()
         context = browser.new_context(
-            viewport={"width": 1440, "height": 1040}, offline=True, locale="en-AU"
+            viewport={"width": 1440, "height": 1200}, offline=True, locale="en-AU"
         )
         page = context.new_page()
         errors = []
@@ -28,7 +28,11 @@ def capture(report: Path, folder: Path) -> None:
             raise RuntimeError(errors)
 
         def shot(name: str) -> None:
-            page.screenshot(path=folder / (name + ".png"), full_page=False, animations="disabled")
+            page.screenshot(
+                path=folder / (name + ".png"),
+                full_page=name in {"overview", "policy"},
+                animations="disabled",
+            )
 
         shot("overview")
         if page.locator("#window").count():

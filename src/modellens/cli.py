@@ -335,6 +335,11 @@ def _dispatch(args: argparse.Namespace) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
+    if argv is None and os.name == "nt":
+        # Redirected pipes on Windows can default to a legacy system code page.
+        for stream in (sys.stdout, sys.stderr):
+            if hasattr(stream, "reconfigure") and not stream.isatty():
+                stream.reconfigure(encoding="utf-8")
     args = _parser().parse_args(argv)
     try:
         return _dispatch(args)

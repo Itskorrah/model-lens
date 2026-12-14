@@ -1,0 +1,91 @@
+name: Release
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/release.yml'
+      - 'scripts/reproduce.py'
+      - 'releases/v1.0.0.md'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: model-lens-release
+  cancel-in-progress: false
+
+jobs:
+  checks:
+    if: github.event_name == 'push' && github.event.head_commit.message == 'Release v1.0.0'
+    uses: ./.github/workflows/ci.yml
+
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951
+        with:
+          version: '0.13.9'
+          python-version: '3.13'
+      - name: Build from source and test an isolated wheel install
+        run: |
+          uv build
+          uv venv "$RUNNER_TEMP/clean"
+          uv pip install --python "$RUNNER_TEMP/clean/bin/python" dist/*.whl
+          (
+            cd "$RUNNER_TEMP"
+            clean/bin/model-lens --version | grep -Fx 'Model Lens 1.0.0'
+            clean/bin/model-lens demo --ci -o demonstration
+            clean/bin/model-lens verify demonstration
+            clean/bin/model-lens init
+            clean/bin/model-lens run lens-example/suite.toml --ci -o starter
+          )
+      - name: Reproduce and verify reference results
+        run: |
+          uv sync --locked --extra ml
+          uv run --no-sync python scripts/reproduce.py --out evidence --expect docs/evidence.json
+          cp evidence/migration/discovery/report.html dist/model-lens-demo.html
+          zip -qr dist/model-lens-evidence-v1.0.0.zip evidence
+          cd dist
+          sha256sum *.whl *.tar.gz *.html *.zip > SHA256SUMS
+          sha256sum -c SHA256SUMS
+      - name: Preserve tested files
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: verified-distribution
+          path: dist/
+          if-no-files-found: error
+          retention-days: 3
+
+  publish:
+    needs: [checks, package]
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push' && github.event.head_commit.message == 'Release v1.0.0'
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: verified-distribution
+          path: dist
+      - name: Publish only the verified commit and files
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
+          (cd dist && sha256sum -c SHA256SUMS)
+          gh release create v1.0.0 --target "$GITHUB_SHA" --title 'Model Lens v1.0.0' \
+            --notes-file releases/v1.0.0.md dist/*
+          gh release view v1.0.0 --json url,isDraft,assets --jq '{url, isDraft, assets: [.assets[].name]}'

@@ -79,11 +79,12 @@ def validate_design(
         suite.limits.max_slice_drop is not None or suite.limits.max_group_gap is not None
     ) and not any(c.groups for c in cases):
         raise ValueError("group limits need groups on cases")
+    total = sum(c.split == "tune" for c in cases)
     eligible = sum(
         1
         for counts in values.values()
         for n in counts.values()
-        if min(n, counts.total() - n) >= suite.min_route_cases
+        if min(n, total - n) >= suite.min_route_cases
     )
     if len(names) + eligible * len(names) * (len(names) - 1) > 10000:
         raise ValueError(

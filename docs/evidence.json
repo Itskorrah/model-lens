@@ -1,0 +1,407 @@
+{
+  "alerts": {
+    "jul-aug": [],
+    "nov-dec": [
+      "Pass rate declined beyond the allowed drop.",
+      "Distribution shifted for feature.prior_level."
+    ],
+    "sep-oct": []
+  },
+  "experiments": {
+    "bikeshare/comparison": {
+      "cases": 184,
+      "policy": [
+        "moving-mean",
+        "eligible"
+      ],
+      "search": [
+        4,
+        4
+      ],
+      "systems": {
+        "forest": {
+          "accepted": true,
+          "critical": 0,
+          "lost": 13,
+          "pass": 157,
+          "wins": 23
+        },
+        "last-week": {
+          "accepted": true,
+          "critical": 0,
+          "lost": 0,
+          "pass": 147,
+          "wins": 0
+        },
+        "logistic": {
+          "accepted": true,
+          "critical": 0,
+          "lost": 6,
+          "pass": 161,
+          "wins": 20
+        },
+        "moving-mean": {
+          "accepted": true,
+          "critical": 0,
+          "lost": 7,
+          "pass": 156,
+          "wins": 16
+        },
+        "selected": {
+          "accepted": true,
+          "critical": 0,
+          "lost": 7,
+          "pass": 156,
+          "wins": 16
+        }
+      },
+      "test_id": "91ce0eb17ccd0857a2f8bee80a58e4962cb2ec6e201302c5ca1e83ba12116ea0"
+    },
+    "bikeshare/jul-aug": {
+      "cases": 62,
+      "policy": null,
+      "search": null,
+      "systems": {
+        "moving-mean": {
+          "accepted": true,
+          "critical": 0,
+          "lost": 0,
+          "pass": 58,
+          "wins": 0
+        }
+      },
+      "test_id": "28e210715e23343b93c6ad6f3aa6ba62df6d45106b260452111bccaac9ba5fe6"
+    },
+    "bikeshare/nov-dec": {
+      "cases": 61,
+      "policy": null,
+      "search": null,
+      "systems": {
+        "moving-mean": {
+          "accepted": true,
+          "critical": 0,
+          "lost": 0,
+          "pass": 43,
+          "wins": 0
+        }
+      },
+      "test_id": "19c0f7f9912ffefa4e5b55226a9c93da5e3438d814a71e240cd011659c69a870"
+    },
+    "bikeshare/sep-oct": {
+      "cases": 61,
+      "policy": null,
+      "search": null,
+      "systems": {
+        "moving-mean": {
+          "accepted": true,
+          "critical": 0,
+          "lost": 0,
+          "pass": 55,
+          "wins": 0
+        }
+      },
+      "test_id": "4b81352aa409ad2887a70bc3ca6d282957c4e3882a916b400188cb538cc026ca"
+    },
+    "directory": {
+      "cases": 32,
+      "policy": null,
+      "search": [
+        0,
+        9
+      ],
+      "systems": {
+        "context": {
+          "accepted": false,
+          "critical": 0,
+          "lost": 0,
+          "pass": 8,
+          "steps": 2.0,
+          "tokens": 133.65625,
+          "wins": 0
+        },
+        "direct": {
+          "accepted": false,
+          "critical": 0,
+          "lost": 4,
+          "pass": 16,
+          "steps": 2.0,
+          "tokens": 0.0,
+          "wins": 12
+        },
+        "selector": {
+          "accepted": false,
+          "critical": 0,
+          "lost": 4,
+          "pass": 20,
+          "steps": 2.0,
+          "tokens": 102.75,
+          "wins": 16
+        }
+      },
+      "test_id": "6be5164345e91a45a1166f4677ebeb4de54fdd13f02a841d7e3c2aac4316fd4c"
+    },
+    "directory-challenge": {
+      "cases": 24,
+      "policy": null,
+      "search": null,
+      "systems": {
+        "context": {
+          "accepted": false,
+          "critical": 0,
+          "lost": 0,
+          "pass": 4,
+          "steps": 2.0,
+          "tokens": 137.875,
+          "wins": 0
+        },
+        "search": {
+          "accepted": true,
+          "critical": 0,
+          "lost": 0,
+          "pass": 17,
+          "steps": 2.0,
+          "tokens": 0.0,
+          "wins": 13
+        },
+        "selector": {
+          "accepted": false,
+          "critical": 0,
+          "lost": 4,
+          "pass": 10,
+          "steps": 2.0,
+          "tokens": 107.16666666666667,
+          "wins": 10
+        }
+      },
+      "test_id": "0b692578415a593c1b0be40f2d9968f7a55a7d8f3f76bd1d7357b822d6498385"
+    },
+    "directory-improved": {
+      "cases": 32,
+      "policy": [
+        "search",
+        "eligible"
+      ],
+      "search": [
+        3,
+        16
+      ],
+      "systems": {
+        "context": {
+          "accepted": false,
+          "critical": 0,
+          "lost": 0,
+          "pass": 8,
+          "steps": 2.0,
+          "tokens": 133.65625,
+          "wins": 0
+        },
+        "direct": {
+          "accepted": false,
+          "critical": 0,
+          "lost": 4,
+          "pass": 16,
+          "steps": 2.0,
+          "tokens": 0.0,
+          "wins": 12
+        },
+        "search": {
+          "accepted": true,
+          "critical": 0,
+          "lost": 0,
+          "pass": 31,
+          "steps": 2.0,
+          "tokens": 0.0,
+          "wins": 23
+        },
+        "selected": {
+          "accepted": true,
+          "critical": 0,
+          "lost": 0,
+          "pass": 31,
+          "steps": 2.0,
+          "tokens": 0.0,
+          "wins": 23
+        },
+        "selector": {
+          "accepted": false,
+          "critical": 0,
+          "lost": 4,
+          "pass": 20,
+          "steps": 2.0,
+          "tokens": 102.75,
+          "wins": 16
+        }
+      },
+      "test_id": "6be5164345e91a45a1166f4677ebeb4de54fdd13f02a841d7e3c2aac4316fd4c"
+    },
+    "migration/discovery": {
+      "cases": 80,
+      "policy": [
+        "layout = module → syntax, else direct",
+        "eligible"
+      ],
+      "search": [
+        3,
+        9
+      ],
+      "systems": {
+        "direct": {
+          "accepted": false,
+          "critical": 0,
+          "lost": 25,
+          "pass": 50,
+          "steps": 1.0,
+          "wins": 5
+        },
+        "reviewed": {
+          "accepted": false,
+          "critical": 0,
+          "lost": 0,
+          "pass": 70,
+          "steps": 4.375,
+          "wins": 0
+        },
+        "selected": {
+          "accepted": true,
+          "critical": 0,
+          "lost": 0,
+          "pass": 75,
+          "steps": 2.125,
+          "wins": 5
+        },
+        "syntax": {
+          "accepted": true,
+          "critical": 0,
+          "lost": 0,
+          "pass": 75,
+          "steps": 3.0,
+          "wins": 5
+        }
+      },
+      "test_id": "62e6df8f7e8588e37f723f4e8e6a7f937904bc0715b50d98791123c8b1371b9d"
+    },
+    "migration/new-patterns": {
+      "cases": 8,
+      "policy": null,
+      "search": null,
+      "systems": {
+        "reviewed": {
+          "accepted": false,
+          "critical": 0,
+          "lost": 0,
+          "pass": 7,
+          "steps": 4.5,
+          "wins": 0
+        },
+        "routed": {
+          "accepted": false,
+          "critical": 0,
+          "lost": 4,
+          "pass": 3,
+          "steps": 1.25,
+          "wins": 0
+        },
+        "syntax": {
+          "accepted": true,
+          "critical": 0,
+          "lost": 0,
+          "pass": 8,
+          "steps": 3.0,
+          "wins": 1
+        }
+      },
+      "test_id": "b205015ed7943bf4369bd33c32a938332259f39577493941595e0643107205c2"
+    },
+    "migration/same-patterns": {
+      "cases": 32,
+      "policy": null,
+      "search": null,
+      "systems": {
+        "reviewed": {
+          "accepted": false,
+          "critical": 0,
+          "lost": 0,
+          "pass": 28,
+          "steps": 4.375,
+          "wins": 0
+        },
+        "routed": {
+          "accepted": true,
+          "critical": 0,
+          "lost": 0,
+          "pass": 30,
+          "steps": 2.125,
+          "wins": 2
+        },
+        "syntax": {
+          "accepted": true,
+          "critical": 0,
+          "lost": 0,
+          "pass": 30,
+          "steps": 3.0,
+          "wins": 2
+        }
+      },
+      "test_id": "e3a2c7b7ceb1b618ae7ae9968ec0c274657aa4d2573eccf0af6f30f80ee49b5d"
+    },
+    "workplace": {
+      "cases": 50,
+      "policy": null,
+      "search": [
+        0,
+        5
+      ],
+      "systems": {
+        "brief": {
+          "accepted": false,
+          "critical": 4,
+          "lost": 22,
+          "pass": 19,
+          "review_rate": 0.48,
+          "steps": 1.52,
+          "tokens": 48.96,
+          "wins": 4
+        },
+        "guarded": {
+          "accepted": false,
+          "critical": 0,
+          "lost": 6,
+          "pass": 40,
+          "review_rate": 0.4,
+          "steps": 1.6,
+          "wins": 9
+        },
+        "guided": {
+          "accepted": false,
+          "critical": 5,
+          "lost": 16,
+          "pass": 26,
+          "review_rate": 0.32,
+          "steps": 1.68,
+          "tokens": 164.8,
+          "wins": 5
+        },
+        "keywords": {
+          "accepted": false,
+          "critical": 3,
+          "lost": 0,
+          "pass": 37,
+          "review_rate": 0.34,
+          "steps": 1.66,
+          "wins": 0
+        },
+        "tfidf": {
+          "accepted": false,
+          "critical": 2,
+          "lost": 3,
+          "pass": 44,
+          "review_rate": 0.18,
+          "steps": 1.82,
+          "wins": 10
+        }
+      },
+      "test_id": "a350c1ea00e70f6ff08184bcbff885b11625ddf922c479d7e92176c8590941e5"
+    }
+  },
+  "version": "1.0.0"
+}

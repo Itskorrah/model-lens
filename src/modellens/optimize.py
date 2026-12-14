@@ -139,7 +139,7 @@ def _options(suite: Suite, data: Matrix) -> list[Rule]:
             values = values[:1]
         for value in values:
             n = counts[value]
-            if min(n, counts.total() - n) < suite.min_route_cases:
+            if min(n, len(data[suite.baseline]) - n) < suite.min_route_cases:
                 continue
             rules.extend(
                 Rule(feature=feature, equals=value, primary=a, otherwise=b)

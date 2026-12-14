@@ -8,7 +8,7 @@ version = "1.0.0"
 description = "Evaluate changes to AI workflows and verify routing policies on held-out cases."
 readme = "README.md"
 license = "MIT"
-license-files = ["LICENSE"]
+license-files = ["LICENSE", "NOTICE.md"]
 requires-python = ">=3.11"
 authors = [{name = "Model Lens contributors"}]
 dependencies = ["pydantic>=2.10,<3", "jsonschema>=4.23,<5"]
@@ -43,8 +43,7 @@ browser = ["playwright>=1.50"]
 packages = ["src/modellens"]
 
 [tool.hatch.build.targets.sdist]
-include = ["/src", "/tests", "/examples", "/docs", "/README.md", "/LICENSE", "/CHANGELOG.md", "/CONTRIBUTING.md", "/SECURITY.md", "/NOTICE.md", "/scripts"]
-exclude = ["/docs/images/*.png"]
+include = ["/src", "/tests", "/examples", "/docs", "/README.md", "/LICENSE", "/CHANGELOG.md", "/CONTRIBUTING.md", "/SECURITY.md", "/NOTICE.md", "/scripts", "/uv.lock", "/action.yml"]
 
 [tool.ruff]
 line-length = 100
