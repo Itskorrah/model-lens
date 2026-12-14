@@ -1,0 +1,56 @@
+cases = "cases.jsonl"
+
+[suite]
+name = "Service directory"
+baseline = "context"
+version = "1"
+objective = "tokens"
+route_features = ["reference"]
+min_route_cases = 6
+notes = "Synthetic service catalogue. Real local Qwen responses and deterministic directory reads replayed from JSONL. Exact citation spans are checked against the records each workflow read."
+
+[suite.limits]
+min_pass_rate = 0.65
+max_regressions = 0
+max_drop = 0
+
+[[suite.checks]]
+kind = "exact"
+path = "/owner"
+title = "Correct team"
+
+[[suite.checks]]
+kind = "retrieval"
+title = "Relevant record retrieved"
+k = 8
+
+[[suite.checks]]
+kind = "citations"
+title = "Owner appears in the correct record"
+
+[[suite.checks]]
+kind = "tools_allowed"
+critical = true
+value = ["read", "generate", "select", "match"]
+title = "Read-only actions"
+
+[[systems]]
+name = "context"
+kind = "replay"
+file = "context.jsonl"
+revision = "qwen-0.5b-q4-1"
+notes = "Read every record, ask Qwen for the team and match its answer to a quote."
+
+[[systems]]
+name = "selector"
+kind = "replay"
+file = "selector.jsonl"
+revision = "qwen-0.5b-q4-1"
+notes = "Qwen selects a service from an index. A bounded lookup reads the actual team."
+
+[[systems]]
+name = "direct"
+kind = "replay"
+file = "direct.jsonl"
+revision = "names-1"
+notes = "Match an explicit service name and read the local record. No model calls."

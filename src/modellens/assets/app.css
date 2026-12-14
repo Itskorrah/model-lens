@@ -798,6 +798,24 @@ td .level {
   min-height: 32px;
   padding: 6px 10px;
 }
+.option.match,
+.option.miss {
+  justify-content: center;
+  min-width: 48px;
+  border: none;
+}
+.option.match {
+  color: var(--good);
+  background: var(--goodbg);
+}
+.option.miss {
+  color: var(--bad);
+  background: var(--badbg);
+}
+.option.match:hover,
+.option.miss:hover {
+  outline: 1px solid currentColor;
+}
 .option.active {
   background: var(--pale);
   color: var(--brand);

@@ -1,0 +1,12 @@
+{
+  "model": "qwen-local",
+  "created_at": "2026-12-14T01:31:16.906609Z",
+  "catalogue": "a82770aa46a84595e6dcf3994a8dd4e661ef59d867be799e927d881ac3c7ca56",
+  "files": {
+    "cases.jsonl": "e66337edf45fafb84354975084a51e52a1f7df177fd0b4172d5e5de6f2ca012a",
+    "context.jsonl": "13bd28083bc08705ac4463418c86c080c7a9b6735df9c95acf3955bbce4ee0f5",
+    "direct.jsonl": "aaa86d02e45331adc1477002bb971b1feed350608cede666183b3f506c6677b7",
+    "selector.jsonl": "a3f8ba0298bead55b631ef357cd11ef375c8ccac62633c37f1b4c3ad169a37e2",
+    "suite.toml": "05214f5ebd95a3a9385e7d09ae8acdf003c3a4bb986e9cddb63031b0e16b894c"
+  }
+}

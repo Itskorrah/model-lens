@@ -1,5 +1,6 @@
 import pytest
 
+from modellens import Request, bind
 from modellens.analysis import matrix
 from modellens.engine import System, evaluate
 from modellens.models import Case, Check, Limits, Prediction, Step, Suite
@@ -163,3 +164,26 @@ def test_objective_must_be_measured_on_test():
     )
     result = analyze(run)
     assert result.policy.status == "blocked"
+
+
+def test_bound_policy_calls_only_one_component():
+    policy = analyze(fixture()).policy
+    log = []
+
+    def actor(name):
+        def predict(_):
+            log.append(name)
+            return Prediction(output=name, latency_ms=900)
+
+        return predict
+
+    components = [System("lean", actor("lean"), "v2"), System("full", actor("full"), "v1")]
+    bound = bind(policy, components)
+    p = bound.predict(Request(id="new", input="unused", features={"size": "small"}))
+    assert log == ["lean"] and p.output == "lean" and p.latency_ms is None
+    with pytest.raises(ValueError, match="missing component"):
+        bind(policy, components[:1])
+    with pytest.raises(ValueError, match="blocked"):
+        bind(analyze(fixture(reverse_test=True)).policy, components)
+    with pytest.raises(ValueError, match="executable"):
+        bind(policy, [components[0], System("full", actor("full"), "v1", "replay")])

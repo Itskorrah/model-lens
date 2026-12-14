@@ -5,15 +5,28 @@ __version__ = "1.0.0"
 from .adapters import ChatConfig, chat, load_experiment
 from .bundle import load_bundle, write_bundle
 from .engine import PredictionError, System, compare, evaluate
-from .models import Case, Check, Citation, Document, Limits, Prediction, Request, Run, Step, Suite
+from .models import (
+    Case,
+    Check,
+    Citation,
+    Classification,
+    Document,
+    Limits,
+    Prediction,
+    Request,
+    Run,
+    Step,
+    Suite,
+)
 from .monitor import monitor, write_history
-from .optimize import Policy, analyze
+from .optimize import Policy, analyze, bind
 
 __all__ = [
     "Case",
     "ChatConfig",
     "Check",
     "Citation",
+    "Classification",
     "Document",
     "Limits",
     "Policy",
@@ -25,6 +38,7 @@ __all__ = [
     "Suite",
     "System",
     "analyze",
+    "bind",
     "chat",
     "compare",
     "evaluate",

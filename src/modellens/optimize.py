@@ -3,14 +3,14 @@
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from typing import Literal, Self
 
 from pydantic import model_validator
 
 from .analysis import Assessment, Matrix, Outcome, assess, gate, matrix
-from .engine import test_digest, validate_run
-from .models import Name, Objective, Record, Run, Suite, Text
+from .engine import System, test_digest, validate_run
+from .models import Name, Objective, Prediction, Record, Request, Run, Suite, Text
 from .serde import digest
 
 
@@ -96,6 +96,36 @@ class Report(Record):
     search: Search | None
     policy: Policy | None
     warnings: list[str]
+
+
+def bind(policy: Policy, systems: Sequence[System], *, name: str = "routed") -> System:
+    """Turn an eligible policy into a callable workflow, including dispatch in wall time."""
+    if policy.status == "blocked":
+        raise ValueError("cannot bind a blocked policy")
+    index = {s.name: s for s in systems}
+    if len(index) != len(systems):
+        raise ValueError("duplicate component name")
+    for key, revision in policy.revisions.items():
+        if key not in index or index[key].revision != revision:
+            raise ValueError(f"missing component or revision mismatch: {key}")
+        if index[key].origin in {"simulation", "replay"}:
+            raise ValueError(
+                "bind requires executable components. Supply the live implementations."
+            )
+
+    def predict(request: Request) -> Prediction:
+        selected = policy.route(request.features)
+        # Discard any component-only timing. evaluate() measures this entire call.
+        return index[selected].predict(request).model_copy(update={"latency_ms": None})
+
+    return System(
+        name,
+        predict,
+        digest(policy)[:16],
+        "python",
+        f"Bound policy from run {policy.run_id}",
+        digest(policy),
+    )
 
 
 def _options(suite: Suite, data: Matrix) -> list[Rule]:

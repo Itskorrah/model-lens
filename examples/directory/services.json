@@ -1,0 +1,10 @@
+[
+  {"id":"cedar","purpose":"calendar synchronisation","team":"Quartz","alias":"syncing calendars"},
+  {"id":"mango","purpose":"build artifact storage","team":"Orchid","alias":"keeping build files"},
+  {"id":"maple","purpose":"invoice processing","team":"Indigo","alias":"processing bills"},
+  {"id":"coral","purpose":"feature flag management","team":"Juniper","alias":"toggling features"},
+  {"id":"birch","purpose":"image resizing","team":"Copper","alias":"making pictures smaller"},
+  {"id":"plum","purpose":"email delivery","team":"Lagoon","alias":"sending emails"},
+  {"id":"willow","purpose":"address validation","team":"Marble","alias":"checking postal addresses"},
+  {"id":"peach","purpose":"translation memory","team":"Flint","alias":"caching translations"}
+]

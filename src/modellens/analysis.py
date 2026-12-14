@@ -11,6 +11,7 @@ from typing import Literal
 
 from pydantic import Field
 
+from .classification import Confusion, classify
 from .models import Case, Limits, Record, Run, Suite, Trial
 from .serde import canonical
 from .stats import mcnemar, paired_interval, wilson
@@ -63,6 +64,7 @@ class Gate(Record):
 
 
 class Assessment(Record):
+    classification: Confusion | None
     metrics: Measurements
     paired: Difference
     slices: list[Slice]
@@ -326,7 +328,11 @@ def assess(suite: Suite, rows: Sequence[Outcome], baseline: Sequence[Outcome]) -
     pair = difference(rows, baseline)
     groups = slices(rows, baseline)
     checks = gates(suite.limits, m, pair, groups)
+    classification = classify(suite.classification, rows) if suite.classification else None
+    if classification is not None and suite.limits.min_macro_f1 is not None:
+        checks.append(gate("macro_f1", classification.macro_f1, ">=", suite.limits.min_macro_f1))
     return Assessment(
+        classification=classification,
         metrics=m,
         paired=pair,
         slices=groups,

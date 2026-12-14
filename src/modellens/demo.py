@@ -36,10 +36,12 @@ def _examples(n: int) -> list[tuple[str, str]]:
     ]
 
 
-def make_cases() -> list[Case]:
+def make_cases(
+    numbers: tuple[int, ...] = (3, 7, 15, 21, 26, 35, 42, 64), *, tune_batches: int = 3
+) -> list[Case]:
     cases = []
-    for batch, n in enumerate([3, 7, 15, 21, 26, 35, 42, 64]):
-        split: Literal["tune", "test"] = "tune" if batch < 3 else "test"
+    for batch, n in enumerate(numbers):
+        split: Literal["tune", "test"] = "tune" if batch < tune_batches else "test"
         for idx, (pattern, template) in enumerate(_examples(n), 1):
             source = template.replace("@", "timeout")
             cases.append(
@@ -191,26 +193,24 @@ def demo() -> Run:
         ],
         notes="Synthetic Python edits. Rename timeout to timeout_s only for client.fetch, including aliases and literal mappings. Preserve other text. Deterministic code runs locally. No LLM or generated code execution.",
     )
-    return evaluate(
-        suite,
-        make_cases(),
-        [
-            System(
-                "reviewed",
-                lambda r: _run(r, "reviewed"),
-                "1.0",
-                "agent",
-                "Draft, delegate, reconcile and parse.",
-            ),
-            System(
-                "direct", lambda r: _run(r, "direct"), "1.0", "rules", "Single text replacement."
-            ),
-            System(
-                "syntax",
-                lambda r: _run(r, "syntax"),
-                "1.0",
-                "agent",
-                "Inspect, edit AST spans and parse.",
-            ),
-        ],
-    )
+    return evaluate(suite, make_cases(), workflows())
+
+
+def workflows() -> list[System]:
+    return [
+        System(
+            "reviewed",
+            lambda r: _run(r, "reviewed"),
+            "1.0",
+            "agent",
+            "Draft, delegate, reconcile and parse.",
+        ),
+        System("direct", lambda r: _run(r, "direct"), "1.0", "rules", "Single text replacement."),
+        System(
+            "syntax",
+            lambda r: _run(r, "syntax"),
+            "1.0",
+            "agent",
+            "Inspect, edit AST spans and parse.",
+        ),
+    ]

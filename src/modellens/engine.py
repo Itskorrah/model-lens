@@ -63,6 +63,8 @@ def validate_design(
     values: dict[str, Counter[str]] = {field: Counter() for field in suite.route_features}
     for case in cases:
         validate_checks(suite, case, scorers)
+        if suite.classification is not None and suite.classification.index(case.expected) is None:
+            raise ValueError(f"{case.id}: expected value is outside the declared class labels")
         key = digest(case.input)
         if seen.setdefault(key, case.split) != case.split:
             raise ValueError(f"{case.id}: identical inputs cross tune and test splits")
@@ -210,6 +212,9 @@ def test_digest(run: Run) -> str:
             ],
             "checks": [check.model_dump() for check in run.suite.checks],
             "repeats": run.suite.repeats,
+            "classification": run.suite.classification.model_dump()
+            if run.suite.classification
+            else None,
         }
     )
 

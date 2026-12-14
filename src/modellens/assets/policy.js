@@ -1,5 +1,6 @@
 const gateNames = {
   group_gap: "Largest pass rate gap",
+  macro_f1: "Macro F1",
   errors: "Execution errors",
   critical: "Critical failures",
   cases: "Test cases",

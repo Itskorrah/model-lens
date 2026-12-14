@@ -17,6 +17,12 @@ function filtered() {
     .filter(({ c }) => {
       if (state.group && (c.groups[state.group.field] ?? null) !== state.group.value) return false;
       const t = attempts(state.target, c);
+      if (
+        state.pair &&
+        (c.expected !== run.suite.classification.labels[state.pair[0]] ||
+          !t.some((attempt) => classifyAttempt(attempt) === state.pair[1]))
+      )
+        return false;
       if (state.filter === "fail") {
         if (outcome(state.target, c)) return false;
       } else if (state.filter === "unstable") {
@@ -78,6 +84,7 @@ function explorer() {
  <select id="filter" aria-label="Case outcome">${Object.keys(options)
    .map((k) => option(k, options[k], state.filter))
    .join("")}</select>
+ ${state.pair ? `<button id="ungroup" class="option active">${state.pair.map((i) => esc(run.suite.classification.labels[i] ?? "Unclassified")).join(" → ")}${icon("cross")}</button>` : ""}
  ${state.group ? `<button id="ungroup" class="option active">${esc(state.group.field)} · ${esc(state.group.value ?? "Missing")}${icon("cross")}</button>` : ""}</div></div>
  <div id="rows">${caseList()}</div></section>`;
 }

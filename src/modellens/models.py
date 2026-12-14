@@ -189,6 +189,7 @@ class Limits(Record):
     min_delta_lower: float | None = Field(default=None, ge=-1, le=1)
     max_slice_drop: Rate | None = None
     max_group_gap: Rate | None = None
+    min_macro_f1: Rate | None = None
     min_slice_size: int = Field(default=5, ge=1)
     min_cases: int = Field(default=1, ge=1)
     max_cost_usd: Amount | None = None
@@ -199,6 +200,32 @@ class Limits(Record):
     max_operating_usd: Amount | None = None
 
 
+Label = Text | int | bool
+
+
+class Classification(Record):
+    """An explicit label universe keeps confusion matrices comparable across runs."""
+
+    labels: list[Label] = Field(min_length=2, max_length=100)
+    path: str = ""
+    positive: Label | None = None
+
+    @model_validator(mode="after")
+    def validate_labels(self) -> Self:
+        if self.path and (not self.path.startswith("/") or re.search("~(?![01])", self.path)):
+            raise ValueError("classification.path must be a JSON Pointer")
+        if len(set(self.labels)) != len(self.labels) or len({type(v) for v in self.labels}) != 1:
+            raise ValueError("supply distinct labels of the same type")
+        if self.positive is not None and self.index(self.positive) is None:
+            raise ValueError("positive must be one of the declared labels")
+        return self
+
+    def index(self, label: object) -> int | None:
+        if type(label) is type(self.labels[0]) and label in self.labels:
+            return self.labels.index(label)
+        return None
+
+
 class Suite(Record):
     name: Text
     baseline: Name
@@ -206,6 +233,7 @@ class Suite(Record):
     repeats: int = Field(default=1, ge=1, le=100)
     checks: list[Check] = Field(default_factory=lambda: [Check(kind="exact")])
     limits: Limits = Field(default_factory=Limits)
+    classification: Classification | None = None
     objective: Objective = "quality"
     route_features: list[Name] = Field(default_factory=list, max_length=16)
     min_route_cases: int = Field(default=5, ge=1)
@@ -216,6 +244,8 @@ class Suite(Record):
     def validate_policy(self) -> Self:
         if len(set(self.route_features)) != len(self.route_features):
             raise ValueError("route_features must be unique")
+        if self.limits.min_macro_f1 is not None and self.classification is None:
+            raise ValueError("min_macro_f1 requires a classification label set")
         needs_review = (
             self.objective == "operating_usd" or self.limits.max_operating_usd is not None
         )

@@ -147,24 +147,50 @@ def _describe(decision: dict[str, Any]) -> str:
 def _summary(run: Run, report: Report, path: Path, decision: dict[str, Any] | None) -> None:
     print(f"\nModel Lens  /  {run.suite.name}     {report.run_id[:10]}")
     width = max(len(name) for name in [*report.assessments, "System"])
-    print(
-        f"\n{'System':<{width}}   {'Passed':>9}  {'Delta':>9}  {'Lost':>5}  {'Steps':>7}  {'p95 ms':>9}  {'USD':>10}   Gate"
-    )
+    columns = {
+        "steps": "Steps",
+        "tokens": "Tokens",
+        "p95_ms": "p95 ms",
+        "cost_usd": "USD",
+        "review_rate": "Review",
+        "operating_usd": "Op. USD",
+    }
+    if run.suite.objective == "latency_ms":
+        columns["latency_ms"] = "Mean ms"
+    used = {
+        key: title
+        for key, title in columns.items()
+        if any(r.metrics.resources[key] is not None for r in report.assessments.values())
+    }
+    headings = "".join(f"  {title:>9}" for title in used.values())
+    print(f"\n{'System':<{width}}   {'Passed':>9}  {'Delta':>9}  {'Lost':>5}{headings}   Gate")
     for name, result in report.assessments.items():
         m, d = result.metrics, result.paired
         values = m.resources
         passed = f"{m.passed}/{m.cases}"
+        resources = ""
+        for key in used:
+            value = values[key]
+            display = (
+                f"{value:.1%}"
+                if key == "review_rate" and value is not None
+                else _num(value, 6 if key.endswith("usd") else 3)
+            )
+            resources += f"  {display:>9}"
         print(
-            f"{name:<{width}}   {passed:>9}  {100 * d.delta:>+6.2f} pp  {d.regressions:>5}  "
-            f"{_num(values['steps']):>7}  {_num(values['p95_ms']):>9}  {_num(values['cost_usd'], 6):>10}   "
+            f"{name:<{width}}   {passed:>9}  {100 * d.delta:>+6.2f} pp  {d.regressions:>5}{resources}   "
             f"{'pass' if result.accepted else 'block'}"
         )
+        if m.errors:
+            print(f"  {m.errors} execution errors (inspect run.json for codes)")
     if report.search:
         print(
             f"\n{report.search.considered} policies on {report.search.cases} tuning cases. Objective: {run.suite.objective}."
         )
     if report.policy:
         print(f"Selected: {report.policy.rule.label} ({report.policy.status})")
+        if report.policy.rule.feature:
+            print("Estimate from recorded outcomes. Recheck the bound route on fresh cases.")
     if decision:
         print("\n" + _describe(decision))
     print(f"\nOffline report  {(path / 'report.html').resolve()}")

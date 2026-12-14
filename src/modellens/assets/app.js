@@ -4,7 +4,7 @@ function draw() {
     overview,
     cases: explorer,
     policy: policyView,
-    groups: groupView,
+    groups: () => classView() + groupView(),
     details: detailsView,
   };
   $("#content").innerHTML = run ? views[state.tab]() : historyView();
@@ -13,6 +13,7 @@ function resetFilters() {
   state.query = "";
   state.filter = "all";
   state.group = null;
+  state.pair = null;
   state.page = 0;
 }
 function selectSystem(name) {
@@ -85,6 +86,10 @@ document.addEventListener("click", (e) => {
     state.page += Number(d.page);
     $("#rows").innerHTML = caseList();
     window.scrollTo(0, 0);
+  } else if ("confusion" in d) {
+    resetFilters();
+    state.pair = d.confusion.split(",").map(Number);
+    gotoTab("cases");
   } else if ("slice" in d) {
     resetFilters();
     state.group = assessment(state.target).slices[Number(d.slice)];
@@ -105,6 +110,7 @@ document.addEventListener("click", (e) => {
   else if (t.id === "close") $("#detail").close();
   else if (t.id === "ungroup") {
     state.group = null;
+    state.pair = null;
     state.page = 0;
     draw();
   } else if (t.id === "reset") {

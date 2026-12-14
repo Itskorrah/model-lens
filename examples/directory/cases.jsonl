@@ -1,0 +1,48 @@
+{"checks":[],"expected":"Quartz","features":{"reference":"named"},"groups":{"form":"name"},"id":"ticket-01","input":"Who owns cedar?","sources":["cedar"],"split":"tune"}
+{"checks":[],"expected":"Quartz","features":{"reference":"described"},"groups":{"form":"purpose"},"id":"ticket-02","input":"Which team handles calendar synchronisation?","sources":["cedar"],"split":"tune"}
+{"checks":[],"expected":"Quartz","features":{"reference":"named"},"groups":{"form":"name"},"id":"ticket-03","input":"I need the owner of the cedar service.","sources":["cedar"],"split":"test"}
+{"checks":[],"expected":"Quartz","features":{"reference":"described"},"groups":{"form":"purpose"},"id":"ticket-04","input":"Who looks after calendar synchronisation?","sources":["cedar"],"split":"test"}
+{"checks":[],"expected":"Quartz","features":{"reference":"described"},"groups":{"form":"paraphrase"},"id":"ticket-05","input":"Who do I ask about syncing calendars?","sources":["cedar"],"split":"test"}
+{"checks":[],"expected":"Quartz","features":{"reference":"named"},"groups":{"form":"name"},"id":"ticket-06","input":"Which team supports CEDAR?","sources":["cedar"],"split":"test"}
+{"checks":[],"expected":"Orchid","features":{"reference":"named"},"groups":{"form":"name"},"id":"ticket-07","input":"Who owns mango?","sources":["mango"],"split":"tune"}
+{"checks":[],"expected":"Orchid","features":{"reference":"described"},"groups":{"form":"purpose"},"id":"ticket-08","input":"Which team handles build artifact storage?","sources":["mango"],"split":"tune"}
+{"checks":[],"expected":"Orchid","features":{"reference":"named"},"groups":{"form":"name"},"id":"ticket-09","input":"I need the owner of the mango service.","sources":["mango"],"split":"test"}
+{"checks":[],"expected":"Orchid","features":{"reference":"described"},"groups":{"form":"purpose"},"id":"ticket-10","input":"Who looks after build artifact storage?","sources":["mango"],"split":"test"}
+{"checks":[],"expected":"Orchid","features":{"reference":"described"},"groups":{"form":"paraphrase"},"id":"ticket-11","input":"Who do I ask about keeping build files?","sources":["mango"],"split":"test"}
+{"checks":[],"expected":"Orchid","features":{"reference":"named"},"groups":{"form":"name"},"id":"ticket-12","input":"Which team supports MANGO?","sources":["mango"],"split":"test"}
+{"checks":[],"expected":"Indigo","features":{"reference":"named"},"groups":{"form":"name"},"id":"ticket-13","input":"Who owns maple?","sources":["maple"],"split":"tune"}
+{"checks":[],"expected":"Indigo","features":{"reference":"described"},"groups":{"form":"purpose"},"id":"ticket-14","input":"Which team handles invoice processing?","sources":["maple"],"split":"tune"}
+{"checks":[],"expected":"Indigo","features":{"reference":"named"},"groups":{"form":"name"},"id":"ticket-15","input":"I need the owner of the maple service.","sources":["maple"],"split":"test"}
+{"checks":[],"expected":"Indigo","features":{"reference":"described"},"groups":{"form":"purpose"},"id":"ticket-16","input":"Who looks after invoice processing?","sources":["maple"],"split":"test"}
+{"checks":[],"expected":"Indigo","features":{"reference":"described"},"groups":{"form":"paraphrase"},"id":"ticket-17","input":"Who do I ask about processing bills?","sources":["maple"],"split":"test"}
+{"checks":[],"expected":"Indigo","features":{"reference":"named"},"groups":{"form":"name"},"id":"ticket-18","input":"Which team supports MAPLE?","sources":["maple"],"split":"test"}
+{"checks":[],"expected":"Juniper","features":{"reference":"named"},"groups":{"form":"name"},"id":"ticket-19","input":"Who owns coral?","sources":["coral"],"split":"tune"}
+{"checks":[],"expected":"Juniper","features":{"reference":"described"},"groups":{"form":"purpose"},"id":"ticket-20","input":"Which team handles feature flag management?","sources":["coral"],"split":"tune"}
+{"checks":[],"expected":"Juniper","features":{"reference":"named"},"groups":{"form":"name"},"id":"ticket-21","input":"I need the owner of the coral service.","sources":["coral"],"split":"test"}
+{"checks":[],"expected":"Juniper","features":{"reference":"described"},"groups":{"form":"purpose"},"id":"ticket-22","input":"Who looks after feature flag management?","sources":["coral"],"split":"test"}
+{"checks":[],"expected":"Juniper","features":{"reference":"described"},"groups":{"form":"paraphrase"},"id":"ticket-23","input":"Who do I ask about toggling features?","sources":["coral"],"split":"test"}
+{"checks":[],"expected":"Juniper","features":{"reference":"named"},"groups":{"form":"name"},"id":"ticket-24","input":"Which team supports CORAL?","sources":["coral"],"split":"test"}
+{"checks":[],"expected":"Copper","features":{"reference":"named"},"groups":{"form":"name"},"id":"ticket-25","input":"Who owns birch?","sources":["birch"],"split":"tune"}
+{"checks":[],"expected":"Copper","features":{"reference":"described"},"groups":{"form":"purpose"},"id":"ticket-26","input":"Which team handles image resizing?","sources":["birch"],"split":"tune"}
+{"checks":[],"expected":"Copper","features":{"reference":"named"},"groups":{"form":"name"},"id":"ticket-27","input":"I need the owner of the birch service.","sources":["birch"],"split":"test"}
+{"checks":[],"expected":"Copper","features":{"reference":"described"},"groups":{"form":"purpose"},"id":"ticket-28","input":"Who looks after image resizing?","sources":["birch"],"split":"test"}
+{"checks":[],"expected":"Copper","features":{"reference":"described"},"groups":{"form":"paraphrase"},"id":"ticket-29","input":"Who do I ask about making pictures smaller?","sources":["birch"],"split":"test"}
+{"checks":[],"expected":"Copper","features":{"reference":"named"},"groups":{"form":"name"},"id":"ticket-30","input":"Which team supports BIRCH?","sources":["birch"],"split":"test"}
+{"checks":[],"expected":"Lagoon","features":{"reference":"named"},"groups":{"form":"name"},"id":"ticket-31","input":"Who owns plum?","sources":["plum"],"split":"tune"}
+{"checks":[],"expected":"Lagoon","features":{"reference":"described"},"groups":{"form":"purpose"},"id":"ticket-32","input":"Which team handles email delivery?","sources":["plum"],"split":"tune"}
+{"checks":[],"expected":"Lagoon","features":{"reference":"named"},"groups":{"form":"name"},"id":"ticket-33","input":"I need the owner of the plum service.","sources":["plum"],"split":"test"}
+{"checks":[],"expected":"Lagoon","features":{"reference":"described"},"groups":{"form":"purpose"},"id":"ticket-34","input":"Who looks after email delivery?","sources":["plum"],"split":"test"}
+{"checks":[],"expected":"Lagoon","features":{"reference":"described"},"groups":{"form":"paraphrase"},"id":"ticket-35","input":"Who do I ask about sending emails?","sources":["plum"],"split":"test"}
+{"checks":[],"expected":"Lagoon","features":{"reference":"named"},"groups":{"form":"name"},"id":"ticket-36","input":"Which team supports PLUM?","sources":["plum"],"split":"test"}
+{"checks":[],"expected":"Marble","features":{"reference":"named"},"groups":{"form":"name"},"id":"ticket-37","input":"Who owns willow?","sources":["willow"],"split":"tune"}
+{"checks":[],"expected":"Marble","features":{"reference":"described"},"groups":{"form":"purpose"},"id":"ticket-38","input":"Which team handles address validation?","sources":["willow"],"split":"tune"}
+{"checks":[],"expected":"Marble","features":{"reference":"named"},"groups":{"form":"name"},"id":"ticket-39","input":"I need the owner of the willow service.","sources":["willow"],"split":"test"}
+{"checks":[],"expected":"Marble","features":{"reference":"described"},"groups":{"form":"purpose"},"id":"ticket-40","input":"Who looks after address validation?","sources":["willow"],"split":"test"}
+{"checks":[],"expected":"Marble","features":{"reference":"described"},"groups":{"form":"paraphrase"},"id":"ticket-41","input":"Who do I ask about checking postal addresses?","sources":["willow"],"split":"test"}
+{"checks":[],"expected":"Marble","features":{"reference":"named"},"groups":{"form":"name"},"id":"ticket-42","input":"Which team supports WILLOW?","sources":["willow"],"split":"test"}
+{"checks":[],"expected":"Flint","features":{"reference":"named"},"groups":{"form":"name"},"id":"ticket-43","input":"Who owns peach?","sources":["peach"],"split":"tune"}
+{"checks":[],"expected":"Flint","features":{"reference":"described"},"groups":{"form":"purpose"},"id":"ticket-44","input":"Which team handles translation memory?","sources":["peach"],"split":"tune"}
+{"checks":[],"expected":"Flint","features":{"reference":"named"},"groups":{"form":"name"},"id":"ticket-45","input":"I need the owner of the peach service.","sources":["peach"],"split":"test"}
+{"checks":[],"expected":"Flint","features":{"reference":"described"},"groups":{"form":"purpose"},"id":"ticket-46","input":"Who looks after translation memory?","sources":["peach"],"split":"test"}
+{"checks":[],"expected":"Flint","features":{"reference":"described"},"groups":{"form":"paraphrase"},"id":"ticket-47","input":"Who do I ask about caching translations?","sources":["peach"],"split":"test"}
+{"checks":[],"expected":"Flint","features":{"reference":"named"},"groups":{"form":"name"},"id":"ticket-48","input":"Which team supports PEACH?","sources":["peach"],"split":"test"}

@@ -17,7 +17,7 @@ def html_page(data: dict[str, Any]) -> str:
     assets = files("modellens").joinpath("assets")
     shell = assets.joinpath("index.html").read_text(encoding="utf-8")
     styles = assets.joinpath("app.css").read_text(encoding="utf-8")
-    modules = ("core", "overview", "cases", "policy", "monitor", "app")
+    modules = ("core", "overview", "cases", "classes", "policy", "monitor", "app")
     script = "\n".join(
         assets.joinpath(name + ".js").read_text(encoding="utf-8") for name in modules
     )

@@ -1,0 +1,15 @@
+{
+  "started_utc": "2026-12-14T01:22:29.336036+00:00",
+  "ended_utc": "2026-12-14T01:22:40.478483Z",
+  "revision": "Qwen2.5-0.5B-Instruct Q4_K_M \u00b7 llama.cpp b13171",
+  "model": "qwen-local",
+  "dataset_sha256": "16763287b220a7a7dd01f89c22e8498b3f96609f59e4313f6a6331fa81796137",
+  "prompt_ids": {
+    "brief": "4bdae4fe28dc071f3c3566e91167e310b227052b7dba3d5e47a74a9f2df2802a",
+    "guided": "b4836c051fe1a4cf5a7ad40caa2063ad555f7f350500f0c2409aa23352390533"
+  },
+  "response_sha256": {
+    "brief": "d4208d362cf6f04d60ce30af14c928bebbd1b7d61f3a924d8c596a0aab975981",
+    "guided": "eacc1f17355998821ad63410f66d4158007f36647964b1a95b7e10b66c262d60"
+  }
+}
