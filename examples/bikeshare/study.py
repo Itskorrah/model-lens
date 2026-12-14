@@ -73,8 +73,9 @@ def prepare(raw: list[dict]) -> list[Day]:
         counts = [int(v["cnt"]) for v in raw[i - 7 : i]]
         x = {
             "calendar_days": float((stamp - date(2011, 1, 1)).days),
-            "annual_sin": math.sin(angle),
-            "annual_cos": math.cos(angle),
+            # Stabilise the fixture against last-bit differences across platform math libraries.
+            "annual_sin": round(math.sin(angle), 10),
+            "annual_cos": round(math.cos(angle), 10),
             "workday": float(row["workingday"]),
             "holiday": float(row["holiday"]),
             "prior_day_count": float(counts[-1]),

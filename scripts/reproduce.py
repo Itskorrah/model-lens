@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import difflib
 import json
 import shutil
 import subprocess
@@ -83,6 +84,19 @@ def build(folder: Path, expect: Path | None) -> None:
         newline="\n",
     )
     if expect and record != parse_json(expect.read_text(encoding="utf-8")):
+        print(
+            "".join(
+                difflib.unified_diff(
+                    expect.read_text(encoding="utf-8").splitlines(keepends=True),
+                    (folder / "evidence.json")
+                    .read_text(encoding="utf-8")
+                    .splitlines(keepends=True),
+                    fromfile="expected",
+                    tofile="observed",
+                )
+            ),
+            file=sys.stderr,
+        )
         raise ValueError(
             "Study results differ from the reference. Run without --expect to inspect."
         )
