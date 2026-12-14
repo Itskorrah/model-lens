@@ -59,6 +59,13 @@ document.addEventListener("change", (e) => {
   }
 });
 document.addEventListener("input", (e) => {
+  const param = e.target.dataset.param;
+  if (param && Object.hasOwn(assumptions, param)) {
+    if (e.target.validity.valid) assumptions[param] = e.target.valueAsNumber;
+    $("#workload").innerHTML = document.querySelector(".planner input:invalid")
+      ? '<p class="note" role="alert">Enter a value within the indicated range in each field.</p>'
+      : workloadTable();
+  }
   if (e.target.id === "search") {
     state.query = e.target.value;
     state.page = 0;

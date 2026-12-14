@@ -1,0 +1,40 @@
+cases = "tickets.jsonl"
+
+[suite]
+name = "Issue routing"
+baseline = "current"
+version = "1"
+notes = "A small hand-written fixture showing a release gate. All outputs and metering are illustrative."
+
+[suite.classification]
+path = "/queue"
+labels = ["support", "engineering", "human"]
+positive = "human"
+
+[suite.limits]
+min_pass_rate = 0.9
+max_regressions = 0
+max_cost_usd = 0.002
+max_p95_ms = 450
+
+[[suite.checks]]
+kind = "exact"
+path = "/queue"
+
+[[suite.checks]]
+kind = "schema"
+value = { type = "object", required = ["queue"], properties = { queue = { enum = ["support", "engineering", "human"] } }, additionalProperties = false }
+
+[[systems]]
+kind = "replay"
+name = "current"
+file = "current.jsonl"
+revision = "hand-authored-v1"
+notes = "Synthetic fixture including illustrative latency and cost."
+
+[[systems]]
+kind = "replay"
+name = "candidate"
+file = "candidate.jsonl"
+revision = "hand-authored-v2"
+notes = "Synthetic fixture including illustrative latency and cost."

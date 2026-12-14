@@ -1,0 +1,4 @@
+{"id":"a","input":"Where are the export instructions?","expected":"support"}
+{"id":"b","input":"Crash when the workspace has no projects.","expected":"engineering"}
+{"id":"c","input":"I need to discuss access to private records.","expected":"human","checks":[{"kind":"review","value":true,"critical":true}]}
+{"id":"d","input":"Editing the last saved filter closes the app.","expected":"engineering"}

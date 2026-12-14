@@ -1,0 +1,66 @@
+name: Model Lens
+description: Evaluate a replay experiment and enforce its release checks on Linux.
+author: Model Lens contributors
+branding:
+  icon: aperture
+  color: purple
+inputs:
+  config:
+    description: Path to the TOML experiment relative to the checked-out workspace.
+    required: true
+  target:
+    description: System to gate. Defaults to the selected policy or only alternative.
+    default: ''
+    required: false
+outputs:
+  bundle:
+    description: Runner-local evidence folder. Contains raw case data.
+    value: ${{ steps.gate.outputs.bundle }}
+  decision:
+    description: One of pass, block, or error.
+    value: ${{ steps.gate.outputs.decision }}
+runs:
+  using: composite
+  steps:
+    - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      with:
+        version: '0.13.9'
+        enable-cache: false
+    - id: gate
+      shell: bash
+      env:
+        LENS_CONFIG: ${{ inputs.config }}
+        LENS_TARGET: ${{ inputs.target }}
+      run: |
+        set -euo pipefail
+        if [[ "$RUNNER_OS" != Linux ]]; then
+          echo "::error::The Model Lens action requires a Linux runner."
+          exit 2
+        fi
+        if [[ -z "$LENS_CONFIG" ]]; then
+          echo "::error::Specify a replay experiment."
+          exit 2
+        fi
+        workspace="$(mktemp -d "$RUNNER_TEMP/lens.XXXXXXXX")"
+        bundle="$workspace/evidence"
+        echo "bundle=$bundle" >> "$GITHUB_OUTPUT"
+        export UV_PROJECT_ENVIRONMENT="$workspace/venv"
+        cd "$GITHUB_ACTION_PATH"
+        uv sync --locked --python 3.13 --no-dev --no-editable
+        lens="$UV_PROJECT_ENVIRONMENT/bin/model-lens"
+        args=()
+        if [[ -n "$LENS_TARGET" ]]; then args+=("--target=$LENS_TARGET"); fi
+        result=0
+        "$lens" run --ci --out "$bundle" "${args[@]}" -- "$GITHUB_WORKSPACE/$LENS_CONFIG" || result=$?
+        if (( result == 0 || result == 1 )) && [[ -f "$bundle/SHA256SUMS" ]]; then
+          "$lens" share "$bundle" >> "$GITHUB_STEP_SUMMARY"
+          if (( result == 0 )); then
+            echo 'decision=pass' >> "$GITHUB_OUTPUT"
+          else
+            echo 'decision=block' >> "$GITHUB_OUTPUT"
+          fi
+        else
+          echo 'decision=error' >> "$GITHUB_OUTPUT"
+          exit 2
+        fi
+        exit "$result"

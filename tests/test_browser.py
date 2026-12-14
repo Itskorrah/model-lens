@@ -114,3 +114,30 @@ def test_untrusted_text_and_windows(page, tmp_path):
     page.select_option("#window", "0")
     assert page.locator("img").count() == 0
     assert page.locator("#window").input_value() == "0"
+
+
+def test_planning_and_confusion_filters(page, tmp_path):
+    from modellens import Classification
+
+    suite = Suite(
+        name="Volumes",
+        baseline="simple",
+        classification=Classification(labels=["red", "green"], positive="red"),
+    )
+    run = evaluate(
+        suite,
+        [Case(id="x", input=1, expected="red"), Case(id="y", input=2, expected="green")],
+        [System("simple", lambda r: Prediction(output="green", review=r.input == 1), "1")],
+    )
+    write_bundle(run, tmp_path / "planner")
+    page.goto((tmp_path / "planner/report.html").as_uri())
+    page.locator('#tabs [data-tab="policy"]').click()
+    page.locator('[data-param="volume"]').fill("200")
+    page.locator('[data-param="minutes"]').fill("12")
+    assert page.locator("#workload tbody tr td").nth(3).inner_text() == "20"
+    assert page.locator("#workload tbody tr td").nth(4).inner_text() == "$800"
+    assert page.locator("#workload tbody tr td").nth(6).inner_text() == "—"
+    page.locator('#tabs [data-tab="groups"]').click()
+    page.locator('[data-confusion="0,1"]').click()
+    assert page.locator("tbody tr").count() == 1
+    assert page.locator("tbody button").first.inner_text() == "x"

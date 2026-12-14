@@ -23,7 +23,9 @@ function filtered() {
           !t.some((attempt) => classifyAttempt(attempt) === state.pair[1]))
       )
         return false;
-      if (state.filter === "fail") {
+      if (Object.hasOwn(diagnosticFilters, state.filter)) {
+        if (!t.some((attempt) => matchesDiagnostic(attempt, state.filter))) return false;
+      } else if (state.filter === "fail") {
         if (outcome(state.target, c)) return false;
       } else if (state.filter === "unstable") {
         if (t.every(passed) || !t.some(passed)) return false;
@@ -78,6 +80,11 @@ function explorer() {
     ...mapLegend,
     critical: "Critical failures",
     unstable: "Unstable",
+    ...Object.fromEntries(
+      Object.entries(diagnosticFilters).filter(([k]) =>
+        Object.hasOwn(assessment(state.target).metrics.diagnostics, k),
+      ),
+    ),
   };
   return `<section class="card"><div class="pad stack">${title("Case explorer", "Compare outputs, checks and execution traces on the same input.", `<button class="button" id="export-cases">${icon("down")} Export filtered cases</button>`)}
  <div class="controls"><input id="search" type="search" placeholder="Search inputs, outputs, IDs and checks" aria-label="Search cases" value="${esc(state.query)}">

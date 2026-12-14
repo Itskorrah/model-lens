@@ -4,14 +4,11 @@ from __future__ import annotations
 
 import ast
 import re
-from collections.abc import Callable
-from time import perf_counter_ns
-from typing import Literal, TypeVar
+from typing import Literal
 
 from .engine import System, evaluate
-from .models import Case, Check, Limits, Prediction, Request, Run, Step, Suite
-
-_T = TypeVar("_T")
+from .models import Case, Check, Limits, Prediction, Request, Run, Suite
+from .trace import Trace
 
 
 def _examples(n: int) -> list[tuple[str, str]]:
@@ -103,37 +100,10 @@ def _rewrite(source: str, *, mappings: bool) -> str:
     return b"".join(lines).decode()
 
 
-class _Trace:
-    def __init__(self) -> None:
-        self.steps: list[Step] = []
-
-    def call(
-        self,
-        name: str,
-        action: Callable[[], _T],
-        *,
-        kind: Literal["tool", "delegate", "retry"] = "tool",
-        agent: str = "editor",
-        detail: str = "",
-    ) -> _T:
-        start = perf_counter_ns()
-        value = action()
-        self.steps.append(
-            Step(
-                name=name,
-                kind=kind,
-                agent=agent,
-                detail=detail,
-                latency_ms=(perf_counter_ns() - start) / 1e6,
-            )
-        )
-        return value
-
-
 def _run(r: Request, mode: Literal["reviewed", "syntax", "direct"]) -> Prediction:
     assert isinstance(r.input, str)
     source = r.input
-    trace = _Trace()
+    trace = Trace(agent="editor")
     if mode == "syntax":
         trace.call("inspect", lambda: ast.parse(source), detail="Parse the module.")
         output = trace.call(

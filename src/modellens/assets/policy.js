@@ -91,11 +91,11 @@ function policyView() {
         ),
       )
     : "";
-  return `<div class="grid equal"><div class="stack">${plan()}${a.insights.length ? `<section class="card pad stack"><h2>Where to investigate</h2>${items(a.insights)}</section>` : ""}</div>${gatesTable(a)}</div>
+  return `<div class="grid equal"><div class="stack">${plan()}${diagnostics(a)}${a.insights.length ? `<section class="card pad stack"><h2>Where to investigate</h2>${items(a.insights)}</section>` : ""}</div>${gatesTable(a)}</div>
  <section class="card pad stack">${title("Paired evidence", `${label(state.target)} vs ${base} · ${a.metrics.cases} test cases`)}
  <p>${d.wins} fixed · ${d.regressions} regressed · ${d.both_pass} passed both · ${d.both_fail} failed both</p>
  <p>Change <strong>${pp(d.delta)}</strong>. Conservative 95% interval <strong>${pp(d.interval[0])} to ${pp(d.interval[1])}</strong>. Exact two-sided McNemar p = ${fmt(d.p_value, 6)}.</p>
- <p class="description">Intervals assume independent cases. Look for related examples and repeated use of the same holdout. Release limits are engineering decisions, not significance tests.</p></section>${choices}`;
+ <p class="description">Intervals assume independent cases. Look for related examples and repeated use of the same holdout. Release limits are engineering decisions, not significance tests.</p></section>${workload()}${choices}`;
 }
 function detailsView() {
   const a = assessment(state.target),

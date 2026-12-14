@@ -18,6 +18,47 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  action:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./
+        id: passing
+        with:
+          config: examples/ci/suite.toml
+      - name: Check success output
+        env:
+          DECISION: ${{ steps.passing.outputs.decision }}
+          FOLDER: ${{ steps.passing.outputs.bundle }}
+        run: test "$DECISION" = pass && test -s "$FOLDER/report.html"
+      - uses: ./
+        id: blocked
+        continue-on-error: true
+        with:
+          config: examples/directory/suite.toml
+      - name: Check intended regression failure
+        env:
+          RESULT: ${{ steps.blocked.outcome }}
+          DECISION: ${{ steps.blocked.outputs.decision }}
+        run: test "$RESULT" = failure && test "$DECISION" = block
+
+  studies:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: '0.13.9'
+          python-version: '3.13'
+      - run: uv sync --locked --extra ml
+      - run: uv run --no-sync pytest -m ml -q
+
   suite:
     strategy:
       fail-fast: false

@@ -1,0 +1,4 @@
+{"id":"d","output":{"queue":"engineering"},"latency_ms":302,"cost_usd":0.0015,"review":false}
+{"id":"b","output":{"queue":"engineering"},"latency_ms":261,"cost_usd":0.0014,"review":false}
+{"id":"a","output":{"queue":"support"},"latency_ms":206,"cost_usd":0.0014,"review":false}
+{"id":"c","output":{"queue":"human"},"latency_ms":319,"cost_usd":0.0014,"review":true}

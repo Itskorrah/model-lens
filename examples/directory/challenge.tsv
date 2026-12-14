@@ -1,0 +1,25 @@
+id	service	style	message
+d01	maple	name	Maple is timing out. Who should I contact?
+d02	plum	purpose	Our email delivery is running behind schedule. Which group maintains that service?
+d03	birch	paraphrase	The thumbnail generator stopped scaling photos. Whose queue gets the ticket?
+d04	peach	name	Who reviews changes in the Peach repository?
+d05	coral	name	Could you find the CORAL maintainers?
+d06	cedar	paraphrase	Events in the planner aren't appearing on my other devices. Who owns that connector?
+d07	willow	purpose	Our address validation rejects unit numbers. Who can take a look?
+d08	mango	name	Please point me to the folks behind Mango.
+d09	cedar	purpose	Looking up the team responsible for calendar synchronisation delays.
+d10	maple	purpose	Which team can investigate an invoice processing backlog?
+d11	willow	paraphrase	A valid street and postcode combination won't pass our delivery form. Who checks the location?
+d12	birch	name	Which squad owns birch in the staging environment?
+d13	coral	purpose	I have a feature flag management question. What team is responsible?
+d14	mango	paraphrase	I cannot find a compiled package from CI. Who manages the archive?
+d15	plum	name	Ownership contact for PLUM please.
+d16	peach	purpose	Please identify the team for translation memory maintenance.
+d17	birch	purpose	Whose on-call rotation covers image resizing?
+d18	willow	name	I need the owner for an upgrade to the Willow API.
+d19	plum	paraphrase	Which squad is responsible for getting mail into users' inboxes?
+d20	cedar	name	A support case mentions cedar. Which team is accountable?
+d21	peach	paraphrase	Localisation isn't reusing previously translated phrases. Whose service is this?
+d22	mango	purpose	Who looks after the space used for build artifact storage?
+d23	maple	paraphrase	Accounts payable says vendor bills aren't going through. Who maintains the automation?
+d24	coral	paraphrase	Which group maintains the switches that turn individual functions on and off?

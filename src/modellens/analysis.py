@@ -32,6 +32,7 @@ class Measurements(Record):
     scores: dict[str, float]
     score_counts: dict[str, int]
     failures: dict[str, int]
+    diagnostics: dict[str, int]
 
 
 class Difference(Record):
@@ -150,6 +151,7 @@ def summarize(rows: Sequence[Outcome]) -> Measurements:
     columns: dict[str, list[float]] = {name: [] for name in rows[0].resources[0]}
     scores: dict[str, list[float]] = defaultdict(list)
     failures: Counter[str] = Counter()
+    diagnostics: Counter[str] = Counter()
     count = 0
     for row in rows:
         for trial, values in zip(row.trials, row.resources, strict=True):
@@ -159,6 +161,19 @@ def summarize(rows: Sequence[Outcome]) -> Measurements:
                     columns[key].append(value)
             if trial.error is not None:
                 failures["execution"] += 1
+            if values["retries"]:
+                diagnostics["attempts_with_retry"] += 1
+                diagnostics["passed_after_retry"] += int(trial.passed)
+            retrieval = [f for f in trial.findings if f.kind == "retrieval"]
+            if retrieval:
+                diagnostics["retrieval_attempts"] += 1
+                if not all(f.passed for f in retrieval):
+                    diagnostics["retrieval_miss"] += 1
+                else:
+                    failed = {f.kind for f in trial.findings if not f.passed}
+                    output_checks = {"exact", "contains", "absent", "schema", "one_of"}
+                    diagnostics["answer_failed_after_hit"] += int(bool(output_checks & failed))
+                    diagnostics["citation_failed_after_hit"] += int("citations" in failed)
             for finding in trial.findings:
                 if not finding.passed:
                     failures[finding.kind] += 1
@@ -186,6 +201,7 @@ def summarize(rows: Sequence[Outcome]) -> Measurements:
         resources=resources,
         observed=observed,
         failures=dict(failures),
+        diagnostics=dict(diagnostics),
         scores={k: fmean(v) for k, v in scores.items()},
         score_counts={k: len(v) for k, v in scores.items()},
     )
@@ -288,9 +304,14 @@ def insights(m: Measurements, pair: Difference, groups: list[Slice], suite: Suit
         result.append(
             f"Repeat {m.unstable} inconsistent cases with fixed inputs and record sampling settings."
         )
-    if m.failures.get("retrieval"):
+    diagnostic = m.diagnostics
+    if diagnostic.get("retrieval_miss"):
         result.append(
-            "Check the retrieval ranking against labelled sources before changing the answer prompt."
+            f"Check retrieval ranking first on {diagnostic['retrieval_miss']} attempts that missed the evidence requirement."
+        )
+    if diagnostic.get("answer_failed_after_hit"):
+        result.append(
+            f"Output checks failed on {diagnostic['answer_failed_after_hit']} attempts despite passing retrieval. Inspect how the answer uses context."
         )
     if m.failures.get("citations"):
         result.append(
@@ -308,9 +329,9 @@ def insights(m: Measurements, pair: Difference, groups: list[Slice], suite: Suit
         result.append(
             "Try a single-worker variant on simple inputs and measure both steps and pass rate."
         )
-    if (m.resources["retries"] or 0) > 0:
+    if diagnostic.get("attempts_with_retry"):
         result.append(
-            "Compare retries with successful recoveries before changing the retry budget."
+            f"{diagnostic['passed_after_retry']} of {diagnostic['attempts_with_retry']} attempts with retries passed. Test a smaller retry budget on matched cases."
         )
     if any(s.delta < 0 and s.cases >= suite.limits.min_slice_size for s in groups):
         result.append(

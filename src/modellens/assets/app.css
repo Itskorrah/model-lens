@@ -816,6 +816,23 @@ td .level {
 .option.miss:hover {
   outline: 1px solid currentColor;
 }
+.planning {
+  padding: 0 23px 18px;
+  gap: 18px;
+}
+.planner {
+  display: grid;
+  flex: 1;
+  min-width: 140px;
+  max-width: 220px;
+}
+.planner input {
+  min-width: 0;
+  width: 100%;
+}
+.planner input:invalid {
+  border-color: var(--bad);
+}
 .option.active {
   background: var(--pale);
   color: var(--brand);

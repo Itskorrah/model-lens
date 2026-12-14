@@ -20,6 +20,7 @@ from .models import (
 )
 from .monitor import monitor, write_history
 from .optimize import Policy, analyze, bind
+from .trace import Trace
 
 __all__ = [
     "Case",
@@ -37,6 +38,7 @@ __all__ = [
     "Step",
     "Suite",
     "System",
+    "Trace",
     "analyze",
     "bind",
     "chat",
