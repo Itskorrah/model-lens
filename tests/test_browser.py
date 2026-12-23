@@ -145,3 +145,39 @@ def test_planning_and_confusion_filters(page, tmp_path):
     page.locator('[data-confusion="0,1"]').click()
     assert page.locator("tbody tr").count() == 1
     assert page.locator("tbody button").first.inner_text() == "x"
+
+
+@pytest.mark.parametrize("width", [360, 1440])
+def test_agent_explorer(page, tmp_path, width):
+    from modellens.agent import replay, save
+
+    e = replay()
+    rows = e.attempts
+    for i, row in enumerate(rows):
+        if row.task == "returns" and row.profile == "concise":
+            rows[i] = row.model_copy(
+                update={"diff": row.diff + "\n</script><img src=x onerror=alert(1)>"}
+            )
+    out = tmp_path / "agent"
+    save(e, out)
+    page.set_viewport_size({"width": width, "height": 960})
+    page.goto((out / "report.html").as_uri())
+    assert page.locator("h1").inner_text() == "Keep current configuration"
+    assert page.locator("body").evaluate("e=>e.scrollWidth<=window.innerWidth")
+    page.locator("#jump").click()
+    assert page.locator("tbody tr").count() == 1
+    assert "max(0, units)" in page.locator("#inspect").inner_text()
+    assert page.locator("img").count() == 0
+    assert "--task returns --profile concise" in page.locator("#command").input_value()
+    page.locator("#tune").focus()
+    page.keyboard.press("Enter")
+    page.locator("#profile").select_option("verbose")
+    assert page.locator("tbody tr").count() == 4
+    page.locator("#filter").select_option("Wins")
+    assert "No matching" in page.locator("#inspect").inner_text()
+    page.locator("#test").click()
+    page.locator("td button").first.click()
+    assert "current" in page.locator("#inspect").inner_text().lower()
+    page.locator("summary").first.click()
+    assert "AGENTS.md" in page.locator("#changes").inner_text()
+    assert page.locator("body").evaluate("e=>e.scrollWidth<=window.innerWidth")

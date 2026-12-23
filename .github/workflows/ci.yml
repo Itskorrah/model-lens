@@ -106,3 +106,55 @@ jobs:
         env:
           LENS_BROWSER: '1'
           LENS_BROWSER_ENGINE: webkit
+
+  agents:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      IMAGE: python@sha256:608ead88b4be5e5f73e861b3fc7cc07076c9565a907051140a252e4d7be36534
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: '0.13.9'
+          python-version: '3.13'
+          enable-cache: false
+      - name: Install the wheel outside Git and generate controlled evidence
+        run: |
+          uv build --wheel
+          uv venv "$RUNNER_TEMP/clean"
+          uv pip install --python "$RUNNER_TEMP/clean/bin/python" dist/*.whl
+          echo "$RUNNER_TEMP/clean/bin" >> "$GITHUB_PATH"
+          cd "$RUNNER_TEMP"
+          clean/bin/python -c 'from modellens.agent import replay, analyse; assert analyse(replay()).code == 1'
+          clean/bin/model-lens agent demo --positive --ci -o "$GITHUB_WORKSPACE/lens-runs/pass"
+          clean/bin/model-lens agent demo -o "$GITHUB_WORKSPACE/lens-runs/block"
+      - uses: ./
+        id: positive
+        with:
+          config: lens-runs/pass
+          agent-replay: 'true'
+      - uses: ./
+        id: regression
+        continue-on-error: true
+        with:
+          config: lens-runs/block
+          agent-replay: 'true'
+      - name: Check both replay decisions
+        env:
+          PASS: ${{ steps.positive.outputs.decision }}
+          BLOCK: ${{ steps.regression.outputs.decision }}
+          RESULT: ${{ steps.regression.outcome }}
+        run: test "$PASS" = pass && test "$BLOCK" = block && test "$RESULT" = failure
+      - name: Calibrate and independently grade only the synthetic Parcel Desk history
+        run: |
+          docker pull "$IMAGE"
+          "$RUNNER_TEMP/clean/bin/python" examples/agent/history.py "$RUNNER_TEMP/parcel" --image "$IMAGE"
+          cd "$RUNNER_TEMP/parcel"
+          model-lens agent calibrate .model-lens/experiment.toml --allow-exec
+          model-lens agent run .model-lens/experiment.toml --allow-exec --max-attempts 4 --ci -o trial
+          model-lens verify trial
+          model-lens agent export trial --patch -o proposal.patch
+          git apply --check proposal.patch

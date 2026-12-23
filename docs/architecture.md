@@ -52,3 +52,13 @@ The caller supplies meaningful system revisions. Replay files are hashed, Python
 - All observations are kept in memory. Execution scales with cases × systems × attempts. Searching adds roughly policies × tuning observations plus group and classification work. Use representative batches, limit feature cardinality and avoid embedding large or sensitive documents. A self-contained report also loads into browser memory.
 - A shallow rule is reviewable and can be bound without a separate serving stack. It cannot optimise arbitrary multi-stage interactions. A full matrix can be expensive and assumes comparable conditions across systems.
 - Replay is suitable for CI without credentials. Live code is a trusted extension point. The evaluator does not isolate hostile code, operate a hosted registry, collect continuous telemetry, schedule jobs or deploy changes. See [security boundaries](../SECURITY.md).
+
+## Agent Experiments
+
+[Contracts](../src/modellens/agent/contract.py) describe versioned inputs and observations. A [Git reader](../src/modellens/agent/repository.py) projects exact text blobs. Code comes from the task parent, private checks from the reviewed fix and [guidance](../src/modellens/agent/guidance.py) from an independent pinned revision. The explicit subset keeps solution history and unrelated paths out, at the cost of manual dependency selection.
+
+The [runner](../src/modellens/agent/runners.py) takes a closed edit request. A provider gets scoped guidance and code through stdin in an empty directory, with tools disabled. This sacrifices interactive exploration for a measurable input and smaller attack surface. The controller checks guidance hashes, records the request fingerprint, validates additions, changes and deletions, then hands permissible bytes to a [separate grader](../src/modellens/agent/grading.py). Each check starts anew. There is no persistent server, model cache managed by Model Lens, or JavaScript build.
+
+The [scheduler](../src/modellens/agent/execute.py) serialises work with an exclusive journal lock. It reserves each invocation atomically and commits a selection lock before starting confirmation. The [decision layer](../src/modellens/agent/decision.py) builds one complete matrix per phase, running the existing validation and paired assessment for each. Losing systems have no invented confirmation rows. [Storage](../src/modellens/agent/storage.py) seals a separate agent format. Offline verification checks exact file membership, recomputes the lock and verdict, and compares the static report with a fresh render. The original v1 bundle reader remains independent.
+
+[Public API and adapter protocol](agent-experiments.md#python-api-and-other-providers) · [Case study](agent-study.md)

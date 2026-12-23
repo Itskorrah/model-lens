@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Compare frozen coding-agent instructions, skills, models and effort on calibrated Git tasks. Run Codex or Claude Code with explicit permission, or replay the offline Parcel Desk example.
+- Inspect paired regressions, export verified proposals and gate saved agent evidence in CI. Existing evaluation commands and v1 bundles remain supported. See the [guide](docs/agent-experiments.md).
+
 ## [1.0.0](https://github.com/Itskorrah/model-lens/releases/tag/v1.0.0) · 14 December 2026
 
 First public release.

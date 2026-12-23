@@ -41,6 +41,11 @@ def _parser() -> argparse.ArgumentParser:
     )
     p.add_argument("--version", action="version", version=f"Model Lens {__version__}")
     sub = p.add_subparsers(dest="command", required=True, metavar="COMMAND")
+    from .agent.cli import register
+
+    register(
+        sub.add_parser("agent", help="Test coding agent settings and instructions on Git tasks")
+    )
     _output(sub.add_parser("demo", help="Run a local coding workflow benchmark"))
     create = sub.add_parser("init", help="Create an editable replay experiment")
     create.add_argument("directory", nargs="?", type=Path, default=Path("lens-example"))
@@ -224,6 +229,14 @@ def _emit(output: str, path: Path | None) -> None:
 
 def _dispatch(args: argparse.Namespace) -> int:
     command = args.command
+    if command == "agent":
+        from .agent.cli import dispatch
+
+        return dispatch(args)
+    if command in ("verify", "share", "gate") and (args.bundle / "agent.json").exists():
+        from .agent.cli import saved
+
+        return saved(args)
     if command == "init":
         init(args.directory)
         print(f'Next: model-lens run "{args.directory / "suite.toml"}" --open')
