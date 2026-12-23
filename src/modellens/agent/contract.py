@@ -116,7 +116,7 @@ class Config(Record):
     repeats: int = Field(default=1, ge=1, le=10)
     seed: int = Field(default=17, ge=0, le=2**31)
     objective: Literal["quality", "cost_usd"] = "quality"
-    min_gain: float = Field(default=0, ge=0)
+    min_gain: float = Field(default=0.0, ge=0)
     limits: Limits = Field(
         default_factory=lambda: Limits(min_cases=5, max_regressions=0, min_delta_lower=0)
     )
@@ -201,6 +201,7 @@ class Usage(Record):
     writing: Count | None = None
     reasoning: Count | None = None
     usd: Amount | None = None
+    estimate: Amount | None = None
     actions: list[Literal["read", "edit", "delete", "tool"]] | None = Field(
         default=None, max_length=256
     )
