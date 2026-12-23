@@ -136,11 +136,11 @@ def collect(
     return result
 
 
-def observed(rows: list[Attempt], partial: list[Usage]) -> int | None:
+def observed(rows: list[Attempt], partial: list[Usage], provider: str = "codex") -> int | None:
     calls = [call for a in rows for call in a.calls] + partial
-    if any(c.input is None or c.output is None for c in calls):
+    if any(c.tokens_in(provider) is None or c.output is None for c in calls):
         return None
-    return sum((c.input or 0) + (c.output or 0) for c in calls)
+    return sum((c.tokens_in(provider) or 0) + (c.output or 0) for c in calls)
 
 
 def attempt(
@@ -201,8 +201,10 @@ def attempt(
             atomic(journal, state.model_copy(update={"pending": True}))
             reply = runner.run(req, work, d.config.seconds)
             state.partial.append(reply.usage)
-            total = observed(state.completed, state.partial)
+            total = observed(state.completed, state.partial, d.config.provider)
             if d.config.max_tokens and (total is None or total > d.config.max_tokens):
+                return finish("budget")
+            if reply.failure == "provider" and d.config.max_tokens and total == d.config.max_tokens:
                 return finish("budget")
             if reply.failure == "provider" and retry < d.config.retries:
                 atomic(journal, state)
@@ -269,6 +271,8 @@ def run(
     d = design.model_copy(
         update={"runtime": runtime(design), "diagnostic": bool(only), "reused": False}
     )
+    if only and d.runtime != design.runtime:
+        raise ValueError("rerun requires the recorded grading environment")
     if receipt:
         d = d.model_copy(update={"calibration": calibrated(d, receipt)})
     elif not only:
@@ -278,6 +282,8 @@ def run(
         raise ValueError("frozen instructions changed")
     if not runner:
         runner = Fixture() if c.provider == "fixture" else Provider(c.provider, d.variants)
+    if only and design.adapter != runner.version:
+        raise ValueError("adapter changed, plan a new experiment for this upgrade")
     d = d.model_copy(update={"adapter": runner.version})
     tune = list(schedule(d, "tune", [v.name for v in vs]))
     if only:
@@ -318,7 +324,7 @@ def run(
                     continue
                 if sum(len(a.calls) for a in rows) >= cap:
                     return "attempts"
-                tokens = observed(rows, state.partial)
+                tokens = observed(rows, state.partial, c.provider)
                 if c.max_tokens and (tokens is None or tokens >= c.max_tokens):
                     return "tokens"
                 a = attempt(

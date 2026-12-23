@@ -119,6 +119,7 @@ def rewrite(args: argparse.Namespace) -> dict[str, Any]:
     ):
         raise ValueError("select a matching single optional line and tuning evidence")
     base = instructions(args.repo, c.guidance, c.provider)
+    variants(c, base)
     line = base[p.path].splitlines()[p.lines[0] - 1]
     if not line.startswith("Optional: "):
         raise ValueError("only rewrite marked optional guidance")
@@ -135,6 +136,12 @@ def rewrite(args: argparse.Namespace) -> dict[str, Any]:
         )
     except (TypeError, AttributeError, KeyError, ValueError) as exc:
         raise ValueError("provider rewrite unavailable") from exc
+    if not isinstance(message, str) or len(message.strip()) >= len(line.removeprefix("Optional: ")):
+        raise ValueError("expected one shorter sentence")
+    if c.max_tokens and (
+        usage.input is None or usage.output is None or usage.input + usage.output > c.max_tokens
+    ):
+        raise ValueError("rewrite token limit exceeded or unknown")
     replacement = p.model_copy(update={"replace": message.strip()})
     vs, _ = variants(c.model_copy(update={"profiles": [replacement]}), base)
     return {

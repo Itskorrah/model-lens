@@ -74,7 +74,7 @@ def phase_scores(d: Design, phase: Phase, names: list[str], rows: list[Attempt])
         if all(call.actions is not None for call in a.calls):
             steps = [Step(name=action) for call in a.calls for action in (call.actions or [])]
             steps.extend(Step(name="Retry", kind="retry") for _ in a.calls[1:])
-        inputs, outputs = a.total("input"), a.total("output")
+        inputs, outputs = a.tokens_in(d.config.provider), a.total("output")
         p = Prediction(
             output=a.passed,
             latency_ms=a.ms,
@@ -169,7 +169,9 @@ def analyse(e: Evidence) -> Decision:
     if sum(len(a.calls) for a in e.attempts) > e.cap:
         raise ValueError("attempt budget exceeded")
     if d.config.max_tokens is not None and not e.stopped:
-        totals = [a.total(k) for a in e.attempts for k in ("input", "output")]
+        totals = [
+            x for a in e.attempts for x in (a.tokens_in(d.config.provider), a.total("output"))
+        ]
         if None in totals or sum(x for x in totals if x is not None) > d.config.max_tokens:
             raise ValueError("token budget exceeded or unknown")
     if d.diagnostic:
@@ -210,7 +212,9 @@ def analyse(e: Evidence) -> Decision:
         if rows:
             test = phase_scores(d, "test", ["current", name], rows)
     if any(a.invalid for a in e.attempts):
-        return decision("Invalid", "Resolve provider, environment or test discovery failures.")
+        return decision(
+            "Invalid", "Resolve invalid edits, policy violations, provider or grading failures."
+        )
     if not name:
         if any(
             "cases" in msg or "Missing" in msg or "delta_lower" in msg

@@ -48,7 +48,9 @@ def offers(files: Files) -> list[Profile]:
         seen: set[str] = set()
         fenced = False
         for i, line in enumerate(lines, 1):
-            if line.startswith(("#", "---")):
+            if line.startswith(("#", "---", ">", "<", " ", "-", "*")) or line.rstrip().endswith(
+                ":"
+            ):
                 seen.clear()
             if line.lstrip().startswith(("\x60\x60\x60", "~~~")):
                 fenced = not fenced
@@ -57,7 +59,7 @@ def offers(files: Files) -> list[Profile]:
             if fenced or not PROSE.fullmatch(prose) or SENSITIVE.search(prose):
                 continue
             optional = line.startswith(OPTIONAL)
-            if optional or line in seen:
+            if (optional and body.strip() != line) or line in seen:
                 label = "optional" if optional else "duplicate"
                 out.append(Profile(name=f"{label}-{len(out) + 1}", path=path, lines=[i]))
             seen.add(line)
@@ -95,6 +97,16 @@ def variants(config: Config, base: Files) -> tuple[list[Variant], dict[str, File
         body = base.copy()
         changes = []
         reason = []
+        if p.omit_skill:
+            skill = p.omit_skill
+            if kind(skill) != "skill" or skill not in body:
+                raise ValueError("unknown skill")
+            # Suppression is a runner setting, never a proposal to delete a file.
+            if "<!-- model-lens: optional-skill -->" not in body[skill].splitlines():
+                raise ValueError("skill must be explicitly marked optional")
+            del body[skill]
+            changes.append(f"Withhold skill {skill}")
+            reason.append("Test skill contribution. May lose task-specific context.")
         if p.path:
             if any((p.path, i) not in allowed for i in p.lines):
                 raise ValueError("only recognised optional or duplicate prose can change")
@@ -129,7 +141,7 @@ def variants(config: Config, base: Files) -> tuple[list[Variant], dict[str, File
                 changes.append(f"{key} {before or 'default'} → {after}")
                 reason.append("Compare runner settings. Usage and latency may change.")
         material[p.name] = body
-        patch = difference(base, body)
+        patch = "" if p.omit_skill else difference(base, body)
         if len(patch) > 32000:
             raise ValueError("instruction patch too large")
         result.append(

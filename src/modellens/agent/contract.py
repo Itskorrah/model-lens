@@ -89,11 +89,18 @@ class Profile(Record):
     path: str | None = None
     lines: list[Annotated[int, Field(ge=1)]] = Field(default_factory=list, max_length=32)
     replace: Text | None = None
+    omit_skill: str | None = None
     model: Name | None = None
     effort: Literal["low", "medium", "high"] | None = None
 
     @model_validator(mode="after")
     def coherent(self) -> Self:
+        if self.omit_skill is not None:
+            safe(self.omit_skill)
+            if self.path or self.model or self.effort:
+                raise ValueError("isolate one optional skill per profile")
+        if len(set(self.lines)) != len(self.lines):
+            raise ValueError("duplicate line number")
         if self.path is not None:
             safe(self.path)
         if bool(self.path) != bool(self.lines) or (self.replace and len(self.lines) != 1):
@@ -177,10 +184,20 @@ class Design(Record):
                 raise ValueError("duplicate task, fix, input or no-op profile")
         if [v.name for v in self.variants] != ["current", *[p.name for p in self.config.profiles]]:
             raise ValueError("profile mismatch")
+        for v in self.variants:
+            paths(list(v.instructions))
+            if len(v.patch) > 32000:
+                raise ValueError("oversized instruction patch")
         groups: dict[str, str] = {}
         for t in self.tasks:
             if not t.reviewed or groups.setdefault(t.family.casefold(), t.split) != t.split:
                 raise ValueError("unreviewed task or family crosses splits")
+        for v in self.variants:
+            for t in self.tasks:
+                if {p.lower() for p in v.instructions} & {
+                    p.lower() for p in t.files + t.edit + t.protected
+                }:
+                    raise ValueError("guidance overlaps task paths")
         if (self.backend == "replay") != (self.config.provider == "replay") or SECRET.search(
             self.model_dump_json()
         ):
@@ -206,6 +223,15 @@ class Usage(Record):
         default=None, max_length=256
     )
     model: Name | None = None
+
+    def tokens_in(self, provider: str) -> int | None:
+        if self.input is None:
+            return None
+        if provider == "claude":
+            if self.writing is None or self.cached is None:
+                return None
+            return self.input + self.cached + self.writing
+        return self.input
 
 
 class Result(Record):
@@ -237,13 +263,17 @@ class Attempt(Record):
             and all(c.status == "passed" for c in self.checks)
         )
 
+    def tokens_in(self, provider: str) -> int | None:
+        values = [call.tokens_in(provider) for call in self.calls]
+        return None if None in values else sum(v for v in values if v is not None)
+
     def total(self, key: str) -> float | None:
         values = [getattr(c, key) for c in self.calls]
         return None if None in values else float(sum(values))
 
     @property
     def invalid(self) -> bool:
-        return self.status not in ("graded", "policy", "invalid_patch") or any(
+        return self.status != "graded" or any(
             c.status not in ("passed", "assertion") for c in self.checks
         )
 

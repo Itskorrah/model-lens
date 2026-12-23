@@ -162,7 +162,7 @@ def test_agent_explorer(page, tmp_path, width):
     save(e, out)
     page.set_viewport_size({"width": width, "height": 960})
     page.goto((out / "report.html").as_uri())
-    assert page.locator("h1").inner_text() == "Keep current guidance"
+    assert page.locator("h1").inner_text() == "Keep current configuration"
     assert page.locator("body").evaluate("e=>e.scrollWidth<=window.innerWidth")
     page.locator("#jump").click()
     assert page.locator("tbody tr").count() == 1

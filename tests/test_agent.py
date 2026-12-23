@@ -471,3 +471,61 @@ def test_provider_rewrite_is_one_reviewable_line(history, tmp_path, monkeypatch)
     args = ["rewrite", cfg, tmp_path, "--profile", "concise", "--repo", root]
     assert cli(*args) == 2
     assert cli(*args, "--allow-live") == 0
+
+
+def test_optional_skill_isolation_and_usage():
+    key = ".agents/skills/numbers/SKILL.md"
+    p = Profile(name="without", omit_skill=key)
+    cfg = Config(version=1, guidance="0" * 40, profiles=[p])
+    base = {
+        key: "<!-- model-lens: optional-skill -->\nPrefer rounded numbers.\n",
+        "AGENTS.md": GUIDE,
+    }
+    vs, material = variants(cfg, base)
+    assert key not in material["without"] and key in material["current"]
+    assert vs[0].identity != vs[1].identity and not vs[1].patch
+    with pytest.raises(ValueError, match="marked"):
+        variants(cfg, {key: GUIDE})
+    with pytest.raises(ValueError, match="isolate"):
+        Profile(name="x", omit_skill=key, effort="low")
+    assert Usage(input=3, cached=7, writing=1).tokens_in("claude") == 11
+    assert Usage(input=3).tokens_in("claude") is None
+    assert Usage(input=3, cached=2).tokens_in("codex") == 3
+
+
+def test_hidden_guidance_and_boundaries(history):
+    root, cfg = history
+    for name, body in [
+        ("AGENTS.override.md", "Scoped guidance\n"),
+        (".codex/config.toml", 'model = "test"\n'),
+        (".agents/skills/example/SKILL.md", "Prefer small steps.\n"),
+    ]:
+        target = root / name
+        target.parent.mkdir(exist_ok=True, parents=True)
+        target.write_bytes(body.encode())
+    for args in (["add", "AGENTS.override.md", ".codex", ".agents"], ["commit", "-qm", "Guidance"]):
+        subprocess.run(
+            [
+                "git",
+                "-c",
+                "user.name=Fixture",
+                "-c",
+                "user.email=test@example.invalid",
+                "-c",
+                "commit.gpgsign=false",
+                "-c",
+                "core.hooksPath=/dev/null",
+                *args,
+            ],
+            cwd=root,
+            check=True,
+        )
+    found = inspect(root, [])
+    assert "model declared" in str(found)
+    assert "AGENTS.md" not in instructions(root, revision(root, "HEAD"), "codex")
+    d, _ = load(cfg, root, "trusted")
+    assert "AGENTS.md" in d.variants[0].instructions
+    with pytest.raises(ValueError):
+        blobs(root, {"link": ("0" * 40, -1)}, ["link"])
+    with pytest.raises(ValueError, match="parent"):
+        import_git(root, git(root, "rev-list", "--max-parents=0", "HEAD").strip(), root / "unused")
