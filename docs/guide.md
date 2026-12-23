@@ -1,5 +1,7 @@
 # Connect a system
 
+For coding-agent comparisons, see [Agent Experiments](agent-experiments.md) for Git import, provider setup and the typed Python API.
+
 [Home](../README.md) · [Methods](methodology.md) · [Reproduce the examples](reproduction.md) · [Security](../SECURITY.md)
 
 Use a replay when you already have observations, a Python function when you control the workflow, or a chat endpoint to compare prompts. You can mix them. Start with a versioned baseline and an explicit failure definition.

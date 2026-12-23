@@ -15,6 +15,20 @@ Works with recorded outputs, Python functions and chat-completions endpoints. Th
 
 [![Model Lens comparing three coding workflows and a selected route. Five cases improved and five still fail.](docs/images/overview.png)](docs/images/overview.png)
 
+## Agent Experiments · available from source
+
+Did a shorter AGENTS.md, a skill or a model upgrade save work while breaking a task your agent used to solve? Turn local Git fixes into reviewed tasks, compare Codex or Claude Code configurations and independently grade their edits. Model Lens locks one challenger before testing it on fresh tasks.
+
+From a [source checkout](docs/agent-experiments.md#install-from-this-source-revision) run the offline example. The v1.0.0 wheel below predates these commands.
+
+```sh
+uv run model-lens agent demo --open -o lens-runs/agent-demo
+```
+
+The shorter guide saved 21% of simulated cost but lost a critical return. Open **Inspect regression** to see the edit. [Worked example](docs/agent-study.md) · [Run on your repository](docs/agent-experiments.md) · [Execution boundaries](SECURITY.md#agent-experiments)
+
+[![Agent Experiments showing the held-out regression and its independent checks](docs/images/agent.png)](docs/agent-study.md)
+
 ## Try it in a minute
 
 Download the HTML above and open it locally, or use Python 3.11+ in a virtual environment.

@@ -61,3 +61,22 @@ The last command writes a comparison capture. The challenge study reads its pinn
 [UCI Bike Sharing](https://archive.ics.uci.edu/dataset/275/bike+sharing+dataset), Hadi Fanaee-T, 2013, CC BY 4.0. The [source ZIP](https://archive.ics.uci.edu/static/public/275/bike+sharing+dataset.zip) had SHA-256 `b70182d0d0508e9abbb79306ce5c0cec34869000f8220175ac83d11dbe845401`. The original `day.csv` had SHA-256 `a6bcf826782d3c0fbfdcbeead17cd0884185a0dafe8ff10cd48a874ee7ba18be`. Retain the eight columns in the order given by [daily.csv](../examples/bikeshare/daily.csv), all rows, UTF-8 and LF line endings. The study checks the resulting hash, contiguous dates and finite features. The source weather and count fields enter the forecast only as historical observations.
 
 The other datasets were authored for this project. See the [workplace labels](../examples/workplace/enquiries.tsv), [directory catalogue](../examples/directory/services.json) and [migration templates](../src/modellens/demo.py). Treat revised labels, prompts, checks or features as a new experiment. Preserve the original run and its manifest.
+
+## Agent Experiments
+
+Use a current source checkout for this additional example. Leave the v1.0.0 reference outcomes above unchanged. Follow [the guide](agent-experiments.md) for the pinned Docker path. For an entirely local rehearsal on **only** the trusted, original fixture, start in a fresh checkout after `uv sync --locked --python 3.13 --group browser`.
+
+```sh
+uv run --no-sync model-lens agent demo -o lens-runs/agent-demo
+uv run --no-sync model-lens agent demo --positive --ci -o lens-runs/agent-win
+uv run --no-sync python scripts/agent_screenshots.py
+uv run --no-sync python examples/agent/history.py lens-runs/parcel
+uv run --no-sync model-lens agent calibrate lens-runs/parcel/.model-lens/experiment.toml --repo lens-runs/parcel --allow-exec --trusted-local
+uv run --no-sync model-lens agent run lens-runs/parcel/.model-lens/experiment.toml --repo lens-runs/parcel --allow-exec --trusted-local --private --max-attempts 4 -o lens-runs/graded
+uv run --no-sync model-lens verify lens-runs/graded
+uv run --no-sync model-lens agent replay lens-runs/graded -o lens-runs/replayed
+uv run --no-sync model-lens agent export lens-runs/graded --repo lens-runs/parcel --patch -o lens-runs/proposal.patch
+git -C lens-runs/parcel apply --check ../proposal.patch
+```
+
+Screenshots require Playwright Chromium. On the first execution the fixture earns a recommendation. Reusing the same held-out descriptions is exploratory and blocks normal export. Use `--experimental concise` for a clearly labelled review patch in that case. Run `uv run --no-sync pytest tests/test_agent.py tests/test_agent_providers.py` to exercise fresh temporary histories without using your exposure ledger.
