@@ -294,7 +294,7 @@ def test_native_workspace_lifecycle(monkeypatch, tmp_path, state):
 
 @pytest.fixture
 def repo(tmp_path):
-    root = tmp_path / "parcel"
+    root = tmp_path / "lens-runs" / "parcel"
     create(root, IMAGE, native=True)
     return root
 

@@ -25,7 +25,7 @@ class Existing(unittest.TestCase):
 
 
 def create(root: Path, image: str | None = None, native: bool = False) -> Path:
-    root.mkdir(mode=0o700)
+    root.mkdir(mode=0o700, parents=True)
 
     def git(*args):
         return subprocess.check_output(
