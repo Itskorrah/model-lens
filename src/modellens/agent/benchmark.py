@@ -74,7 +74,10 @@ def history(root: Path, count: int) -> list[dict[str, Any]]:
                 and p not in changed
                 and p.endswith(".py")
             ][:8]
-            subject = git(root, "show", "--no-patch", "--format=%s", fix).lower()
+            # Plain object reads avoid user-configured log formatting and signature helpers.
+            subject = (
+                git(root, "cat-file", "commit", fix).partition("\n\n")[2].partition("\n")[0].lower()
+            )
             label = next(
                 (
                     k

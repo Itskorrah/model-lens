@@ -44,6 +44,17 @@ def validate_attempt(d: Design, t: Task, name: str, r: int, a: Attempt) -> None:
         raise ValueError("invalid call or grading coverage")
     if a.status == "graded" and (not a.changes or not a.changes.keys() <= set(t.edit)):
         raise ValueError("missing or forbidden edits in graded attempt")
+    if d.config.provider == "codex" and a.status == "graded":
+        variant = d.variant(name)
+        usage = a.calls[-1]
+        if (usage.model and variant.model and usage.model != variant.model) or (
+            usage.effort and variant.effort and usage.effort != variant.effort
+        ):
+            raise ValueError("reported Codex settings conflict with requested variant")
+        if d.config.mode == "native" and not any(
+            event.kind != "compact" for event in usage.events or []
+        ):
+            raise ValueError("missing native terminal activity")
     if a.diff and not d.private:
         raise ValueError("unexpected private diff")
     for result, check in zip(a.checks, [t.target, t.regression], strict=False):
@@ -221,6 +232,15 @@ def analyse(e: Evidence) -> Decision:
     ) -> Decision:
         return Decision(verdict=verdict, reason=reason, tune=tune, test=test)
 
+    if e.version == 1 and (
+        d.config.mode != "structured"
+        or d.config.auth != "api"
+        or d.config.experiment != "confirm"
+        or d.config.objective not in ("quality", "cost_usd")
+        or d.config.prices
+        or any(v.effort in ("xhigh", "max") for v in d.variants)
+    ):
+        raise ValueError("new experiments require v2 evidence")
     if sum(len(a.calls) for a in e.attempts) > e.cap:
         raise ValueError("attempt budget exceeded")
     if d.config.max_tokens is not None and not e.stopped:

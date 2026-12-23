@@ -35,6 +35,7 @@ class Journal(Record):
     completed: list[Attempt]
     lock: Lock | None = None
     pending: bool = False
+    reused: bool = False
     partial: list[Usage] = Field(default_factory=list)
 
 
@@ -392,8 +393,13 @@ def run(
                 available = sum(len(a.calls) for a in rows) < cap and (
                     c.max_tokens is None or (tokens is not None and tokens < c.max_tokens)
                 )
-                reused = available and consume(d.tasks, state.run_id)
-                d = d.model_copy(update={"reused": reused})
+                # A crash after the last confirmation row may leave no budget for another
+                # call. Those held-out families must still be checked on resume.
+                if available or len(rows) > len(tune):
+                    reused = consume(d.tasks, state.run_id) or state.reused
+                    state = state.model_copy(update={"reused": reused})
+                    atomic(journal, state)
+                    d = d.model_copy(update={"reused": reused})
                 stopped = phase(list(schedule(d, "test", ["current", lock.name])), len(tune))
         evidence = Evidence(
             design=d, attempts=rows, lock=lock, cap=cap, created=state.created, stopped=stopped

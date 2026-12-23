@@ -527,3 +527,53 @@ def test_provider_limits_and_mismatches():
     assert native.describe("unknown command", [], True, None).program == "shell"
     assert "effort" not in Usage().model_dump()
     assert Usage(effort="xhigh").model_dump()["effort"] == "xhigh"
+
+
+def test_crash_before_save_preserves_spent_holdout(repo, tmp_path, monkeypatch):
+    from modellens.agent import load, run, save
+    from modellens.agent.grading import contract
+
+    d, _ = load(repo / ".model-lens/experiment.toml", repo, "docker")
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    monkeypatch.setattr(execute, "runtime", lambda _: "linux")
+    monkeypatch.setattr(execute, "grade", lambda *_: [Result(status="passed", count=1, ms=10)] * 2)
+    receipt = tmp_path / "receipt"
+    receipt.write_text(
+        json.dumps(
+            {
+                "contract": contract(d.model_copy(update={"runtime": "linux"})),
+                "outcomes": dict.fromkeys(["tune", "test"], "validated"),
+            }
+        )
+    )
+    execute.consume(d.tasks, "previous")
+    out = tmp_path / "resume"
+
+    def stop(e, path):
+        assert e.design.reused and len(e.attempts) == e.cap == 4
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(execute, "save", stop)
+    with pytest.raises(KeyboardInterrupt):
+        run(d, repo, out, cap=4, receipt=receipt, allow_exec=True)
+    monkeypatch.setattr(execute, "save", save)
+    monkeypatch.setattr(execute, "attempt", lambda *_: pytest.fail("attempt duplicated"))
+    decision = run(d, repo, out, cap=4, receipt=receipt, allow_exec=True, resume=True)
+    assert decision.verdict == "Insufficient evidence" and verify(out)[0].design.reused
+
+
+def test_evidence_rejects_downgrade_and_contradictory_telemetry():
+    original = benchmark_demo()
+    with pytest.raises(ValueError, match="v2"):
+        analyse(original.model_copy(update={"version": 1}))
+    cfg = original.design.config.model_copy(update={"provider": "codex", "mode": "native"})
+    e = original.model_copy(
+        update={"design": original.design.model_copy(update={"config": cfg, "backend": "docker"})}
+    )
+    call = e.attempts[0].calls[0]
+    e.attempts[0].calls[0] = call.model_copy(update={"effort": "low"})
+    with pytest.raises(ValueError, match="conflict"):
+        analyse(e)
+    e.attempts[0].calls[0] = call.model_copy(update={"events": None})
+    with pytest.raises(ValueError, match="terminal"):
+        analyse(e)

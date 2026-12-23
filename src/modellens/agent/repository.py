@@ -35,6 +35,8 @@ def git(root: Path, *args: str) -> str:
                 "-c",
                 "core.fsmonitor=false",
                 "-c",
+                "log.showSignature=false",
+                "-c",
                 "core.hooksPath=" + os.devnull,
                 *args,
             ],
