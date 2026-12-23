@@ -5,7 +5,32 @@
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-315886)](pyproject.toml)
 [![MIT](https://img.shields.io/badge/license-MIT-08775d)](LICENSE)
 
-**Which change is worth shipping, and which cases would it break?**
+**Is Extra High worth the extra tokens on your codebase?** A public leaderboard cannot test your AGENTS.md, skills and regression suite. Model Lens replays reviewed Git tasks, independently tests the edits and shows which configuration lost a passing task. Explore all profiles first. Only a fresh, locked comparison can recommend a change.
+
+### Native agent benchmarks · source checkout
+
+```sh
+git clone https://github.com/Itskorrah/model-lens.git
+cd model-lens
+uv sync --locked --python 3.13
+uv run --no-sync model-lens agent demo --benchmark --open -o lens-runs/effort
+```
+
+[![Offline effort comparison showing accuracy, usage, paired intervals and Pareto frontier for synthetic tasks](docs/images/benchmark.png)](docs/native.md)
+
+The **synthetic** example gives xhigh and max 12/12 passes. High uses fewer tokens but breaks a critical return. This is an exploratory result. [Inspect the failure](docs/native.md#worked-example) · [Mobile report](docs/images/benchmark-mobile.png) · [Try four bounded Codex calls](docs/native.md#first-codex-benchmark)
+
+Install this checkout with `python -m pip install .` in a fresh virtual environment. In your own repository, start without calling a model or executing its code.
+
+```sh
+model-lens agent doctor
+model-lens agent benchmark . --history 20 --efforts high,xhigh,max --plan
+model-lens agent inspect .
+```
+
+[Prepare, review and run tasks](docs/native.md#your-repository) or [optimise instructions](docs/native.md#confirm-one-change). Codex can explore, edit and test in a disposable Linux container. Choose subscription authentication explicitly to use a compatible ChatGPT login. API mode requires a key and may incur charges. The [v1.0.0 release](https://github.com/Itskorrah/model-lens/releases/tag/v1.0.0) predates agent experiments.
+
+## Workflow evaluation
 
 Model Lens runs your current workflow and its alternatives on the same cases. See exactly what improved, what regressed and what each attempt cost. Set release limits, let Model Lens search for a simpler route, then test its choice on held-out examples.
 

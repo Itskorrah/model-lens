@@ -80,3 +80,7 @@ git -C lens-runs/parcel apply --check ../proposal.patch
 ```
 
 Screenshots require Playwright Chromium. On the first execution the fixture earns a recommendation. Reusing the same held-out descriptions is exploratory and blocks normal export. Use `--experimental concise` for a clearly labelled review patch in that case. Run `uv run --no-sync pytest tests/test_agent.py tests/test_agent_providers.py` to exercise fresh temporary histories without using your exposure ledger.
+
+## Native benchmarks
+
+Run the [offline study](native.md#worked-example) and [Docker terminal fixture](native.md#first-codex-benchmark). The separate live command consumes allowance. CI uses only deterministic local fixtures and offline browser tests. `uv run --no-sync python scripts/agent_screenshots.py` captures both synthetic reports. The [CI workflow](../.github/workflows/ci.yml) installs the wheel outside the checkout and checks that the visible test fails, the terminal edit fixes it, and both independent checks pass.
