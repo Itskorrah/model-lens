@@ -313,6 +313,15 @@ def analyse(e: Evidence) -> Decision:
             if score.paired.regressions
             else "Critical task failed.",
         )
+    if (
+        e.version >= 2
+        and d.config.provider in ("codex", "claude")
+        and len({t.family.casefold() for t in d.tasks if t.split == "test"}) < score.metrics.cases
+    ):
+        return decision(
+            "Insufficient evidence",
+            "Use one independent held-out task per family to avoid overstating precision.",
+        )
     if gain(d, test, name) is None or any(
         g.actual is None or (not g.passed and g.name in ("cases", "delta_lower"))
         for g in score.gates

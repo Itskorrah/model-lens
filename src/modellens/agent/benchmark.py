@@ -141,6 +141,10 @@ def prepare(root: Path, c: Config, folder: Path) -> tuple[Design, dict[str, File
         tasks.extend(Task.model_validate(t) for t in read_lines(path))
     if not tasks:
         raise ValueError("no tasks. Start with --history 20 --plan --prepare and review drafts")
+    if any(not task.reviewed for task in tasks):
+        raise ValueError(
+            "unreviewed drafts. Set acceptance criteria, split, family, commands and reviewed=true"
+        )
     vs, materials = variants(c, instructions(root, c.guidance, c.provider))
     d = Design(
         config=c,
@@ -161,14 +165,30 @@ def register(p: argparse.ArgumentParser) -> None:
     p.add_argument("--provider", choices=["codex", "claude", "fixture"], default="codex")
     p.add_argument("--auth", choices=["api", "subscription"], default="api")
     p.add_argument("--mode", choices=["native", "structured"], default="native")
-    p.add_argument("--model")
-    p.add_argument("--efforts", default="high,xhigh")
-    p.add_argument("--seconds", type=int, default=120)
-    p.add_argument("--tasks", type=Path)
+    p.add_argument("--model", help="Exact provider ID. Omit to request the CLI default")
+    p.add_argument(
+        "--efforts",
+        default="high,xhigh",
+        help="Comma-separated levels, baseline first (low, medium, high, xhigh, max)",
+    )
+    p.add_argument(
+        "--seconds",
+        type=int,
+        default=120,
+        help="Per agent invocation timeout, excluding grading and setup",
+    )
+    p.add_argument(
+        "--tasks", type=Path, help="Directory of reviewed JSONL tasks (default .model-lens/tasks)"
+    )
     p.add_argument("--history", type=int, help="Rank recent commits without sending source")
     p.add_argument("--image", default=IMAGE)
     p.add_argument("--repeats", type=int, default=1)
-    p.add_argument("--max-attempts", type=int, default=20)
+    p.add_argument(
+        "--max-attempts",
+        type=int,
+        default=20,
+        help="Maximum CLI invocations, not a cap on internal requests or billing",
+    )
     p.add_argument("-o", "--out", type=Path, default=Path("lens-runs/benchmark"))
     for name in (
         "allow-exec",
@@ -185,7 +205,18 @@ def register(p: argparse.ArgumentParser) -> None:
         p.add_argument(
             "--" + name,
             action="store_true",
-            help="Write editable benchmark.toml and eligible drafts" if name == "prepare" else None,
+            help={
+                "plan": "Inspect only. No model, grading or repository execution",
+                "prepare": "Write editable benchmark.toml and eligible drafts, then stop",
+                "allow-exec": "Run calibration, terminal and grading in local Linux Docker",
+                "allow-live": "Send reviewed material to provider and consume allowance or incur charges",
+                "resume": "Continue the identical interrupted benchmark",
+                "reconcile": "Record interrupted invocation as failed without retry after checking billing",
+                "private": "Include bounded source diffs in local evidence",
+                "open": "Open completed HTML report",
+                "json": "Machine-readable result without progress lines",
+                "ci": "Exploration blocks adoption (1), invalid setup or evidence returns 2",
+            }[name],
         )
 
 
@@ -194,6 +225,10 @@ def benchmark(a: argparse.Namespace) -> int:
 
     root = discover(a.repo)
     folder = a.tasks or root / ".model-lens" / "tasks"
+    if not 1 <= a.max_attempts <= 10000:
+        raise ValueError("choose between 1 and 10000 invocations")
+    if a.history is not None and not 1 <= a.history <= 50:
+        raise ValueError("choose 1 to 50 recent commits")
     raw = settings(root, a)
     cfg = Config.model_validate(tomllib.loads(raw))
 
@@ -201,7 +236,10 @@ def benchmark(a: argparse.Namespace) -> int:
         print(canonical(data) if a.json else json.dumps(data, indent=2, ensure_ascii=False))
 
     if a.prepare:
-        folder.mkdir(parents=True, exist_ok=True)
+        folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+        if folder.parent.name == ".model-lens" and not (folder.parent / ".gitignore").exists():
+            with (folder.parent / ".gitignore").open("x", encoding="utf-8") as f:
+                f.write("*\n")
         with (folder.parent / "benchmark.toml").open("x", encoding="utf-8") as output:
             output.write(raw)
     if a.history is not None:
@@ -233,6 +271,17 @@ def benchmark(a: argparse.Namespace) -> int:
             forecast
             | {
                 "cap": a.max_attempts,
+                "within_cap": forecast["max_invocations"] <= a.max_attempts,
+                "tasks": [
+                    {
+                        "id": t.id,
+                        "visible": t.files,
+                        "editable": t.edit,
+                        "grade": [t.target.argv, t.regression.argv],
+                        "timeout": t.timeout,
+                    }
+                    for t in d.tasks
+                ],
                 "image": cfg.image,
                 "next": "Review exposure and commands. Execution requires --allow-exec and live calls require --allow-live.",
             }

@@ -50,6 +50,8 @@ def execute(
     timeout: int,
     prompt: str = "",
     container: str | None = None,
+    *,
+    stream: bool = False,
 ) -> tuple[int, str]:
     # A pipe reader caps memory even if a child fills stdout. Never surface stderr.
     with tempfile.TemporaryFile() as stdin:
@@ -60,7 +62,8 @@ def execute(
             stdin=stdin,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT
-            if container or ("CODEX_API_KEY" not in env and "ANTHROPIC_API_KEY" not in env)
+            if not stream
+            and (container or ("CODEX_API_KEY" not in env and "ANTHROPIC_API_KEY" not in env))
             else subprocess.DEVNULL,
             env=env,
             cwd=cwd,

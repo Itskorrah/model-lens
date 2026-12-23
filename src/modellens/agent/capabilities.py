@@ -21,6 +21,18 @@ def session_home() -> Path:
     return Path(os.environ.get("CODEX_HOME", str(Path.home() / ".codex"))).resolve()
 
 
+def clean_session() -> bool:
+    home = session_home()
+    return not any(
+        (home / p).exists() for p in ("AGENTS.md", "AGENTS.override.md", "hooks.json")
+    ) and not any(p.name != ".system" for p in (home / "skills").glob("*"))
+
+
+SESSION_REMEDY = (
+    "Use a dedicated CODEX_HOME with codex login and no personal guidance, hooks or skills"
+)
+
+
 def login(prefix: list[str], cwd: Path) -> str:
     env = environment(cwd)
     env["CODEX_HOME"] = str(session_home())
@@ -38,6 +50,10 @@ def negotiate(
     available = set(re.findall(r"--[a-z-]+", help_text))
     args = flags.copy()
     overrides = "--config" in available
+    if not overrides and "--effort" not in available:
+        raise ValueError(
+            "unsupported Codex version requires --effort or --config for effort control. Upgrade the CLI."
+        )
     if overrides:
         for flag, setting in (
             ("--no-read-memories", "memories.use_memories=false"),
@@ -58,6 +74,13 @@ def negotiate(
             + ". Upgrade the CLI."
         )
     return args, "--effort" in available
+
+
+def effort_levels(help_text: str) -> tuple[str, ...]:
+    block = re.search(r"(?ms)^\s*--effort\b(.+?)(?=\n\s*(?:-\w,\s*)?--[a-z]|\Z)", help_text)
+    if block and re.search(r"(?i)possible values|choices:|one of", block[1]):
+        return tuple(level for level in LEVELS if re.search(rf"\b{level}\b", block[1].lower()))
+    return LEVELS
 
 
 def doctor() -> dict[str, Any]:
@@ -81,9 +104,10 @@ def doctor() -> dict[str, Any]:
             env = environment(root)
             try:
                 if name == "docker":
-                    report["docker"] = execute(
+                    status, os_type = execute(
                         [exe, "info", "--format", "{{.OSType}}"], root, env, 8
-                    ) == (0, "linux\n")
+                    )
+                    report["docker"] = status == 0 and os_type.strip() == "linux"
                     continue
                 code, version = execute([exe, "--version"], root, env, 10)
                 status, help_text = execute(
@@ -100,6 +124,8 @@ def doctor() -> dict[str, Any]:
                 )
                 if name == "codex":
                     item["login"] = login([exe], root)
+                    if item["login"] == "subscription" and not clean_session():
+                        item["subscription_remedy"] = SESSION_REMEDY
                     _, direct = negotiate(CODEX, help_text)
                     item["modes"] = ["structured"]
                     negotiate(CODEX, help_text, native=True)
@@ -113,7 +139,7 @@ def doctor() -> dict[str, Any]:
                     item["modes"] = ["structured"]
                     item["effort"] = "--effort" if "--effort" in help_text else "unsupported"
                 item["requestable_levels_model_dependent"] = (
-                    LEVELS if item["effort"] != "unsupported" else ()
+                    effort_levels(help_text) if item["effort"] != "unsupported" else ()
                 )
                 if not item["key_available"] and item.get("login") != "subscription":
                     item["remedy"] = (

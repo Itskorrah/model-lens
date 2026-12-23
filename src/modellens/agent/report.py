@@ -34,6 +34,11 @@ def summary(e: Evidence, d: Decision) -> str:
             if old is not None and new is not None
             else "\nMean cost unavailable.\n"
         )
+        if e.version == 2 and e.design.config.objective not in ("quality", "cost_usd"):
+            for key in ("tokens", "latency_ms", "estimated_usd"):
+                x, y = baseline.metrics.resources.get(key), m.resources.get(key)
+                if x is not None and y is not None:
+                    text += f"\nMean {key} per attempt {x:.6g} → {y:.6g}.\n"
     return text
 
 
@@ -47,6 +52,9 @@ def render(e: Evidence, d: Decision) -> str:
             data["design"]["config"].pop(field)
     if e.version == 2 and e.design.config.experiment == "explore" and not e.design.diagnostic:
         view = Path(__file__).with_name("benchmark.html").read_text(encoding="utf-8")
+    elif e.version == 2:
+        enhancement = Path(__file__).with_name("confirm.js").read_text(encoding="utf-8")
+        view = view.replace("toggle(phase);", enhancement + "\ntoggle(phase);")
     script = view.split("<script>")[1].split("</script>")[0]
     token = base64.b64encode(hashlib.sha256(script.encode()).digest()).decode()
     payload = (

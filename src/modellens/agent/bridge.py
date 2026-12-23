@@ -9,6 +9,7 @@ import signal
 import subprocess
 import sys
 import tempfile
+import time
 from typing import Any
 
 TOOL = {
@@ -66,9 +67,11 @@ def respond(message: dict[str, Any]) -> dict[str, Any] | None:
     elif method == "ping":
         reply["result"] = {}
     elif method == "tools/call" and params.get("name") == "terminal":
+        start = time.monotonic()
         ok, text = terminal(params["arguments"]["command"])
         reply["result"] = {
             "isError": not ok,
+            "structuredContent": {"ok": ok, "ms": round((time.monotonic() - start) * 1000)},
             "content": [{"type": "text", "text": text or "(no output)"}],
         }
     else:

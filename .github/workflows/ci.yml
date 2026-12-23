@@ -151,10 +151,24 @@ jobs:
       - name: Calibrate and independently grade only the synthetic Parcel Desk history
         run: |
           docker pull "$IMAGE"
-          "$RUNNER_TEMP/clean/bin/python" examples/agent/history.py "$RUNNER_TEMP/parcel" --image "$IMAGE"
+          "$RUNNER_TEMP/clean/bin/python" examples/agent/history.py "$RUNNER_TEMP/parcel" --image "$IMAGE" --native
           cd "$RUNNER_TEMP/parcel"
           model-lens agent calibrate .model-lens/experiment.toml --allow-exec
           model-lens agent run .model-lens/experiment.toml --allow-exec --max-attempts 4 --ci -o trial
           model-lens verify trial
           model-lens agent export trial --patch -o proposal.patch
           git apply --check proposal.patch
+
+      - name: Exercise networkless native terminal and independently grade both profiles
+        run: |
+          cd "$RUNNER_TEMP/parcel"
+          model-lens agent benchmark . --provider fixture --image "$IMAGE" --allow-exec --max-attempts 4 --private -o native
+          model-lens verify native
+          "$RUNNER_TEMP/clean/bin/python" - <<'PY'
+          from pathlib import Path
+          from modellens.agent import verify
+          e,d = verify(Path("native"))
+          assert d.verdict == "Exploratory" and len(e.attempts)==4
+          assert all(a.passed and a.changes and len(a.calls[0].events)==5 for a in e.attempts)
+          assert all(a.calls[0].events[2].kind=="test" and not a.calls[0].events[2].ok and a.calls[0].events[4].ok for a in e.attempts)
+          PY

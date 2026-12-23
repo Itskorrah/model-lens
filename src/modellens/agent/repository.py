@@ -13,7 +13,7 @@ from typing import Any
 
 from ..bundle import fresh_directory
 from ..serde import canonical, read_lines
-from .contract import SECRET, Check, Config, Design, Files, Task, safe
+from .contract import SECRET, Check, Config, Design, Files, Profile, Task, safe
 from .guidance import kind, offers, variants
 from .storage import read
 
@@ -161,6 +161,18 @@ def inspect(root: Path, local: list[str]) -> dict[str, Any]:
             for path in re.findall(r"\x60([\w./-]+/[\w.-]+)\x60", line):
                 if path not in index and str(parent / path) not in index:
                     issues.append(f"possible stale path at {loc}")
+            for command, dependency in (
+                ("npm run", "package.json"),
+                ("cargo test", "Cargo.toml"),
+                ("go test", "go.mod"),
+                ("make test", "Makefile"),
+            ):
+                if (
+                    command in key
+                    and dependency not in index
+                    and str(parent / dependency) not in index
+                ):
+                    issues.append(f"Possible stale command at {loc} — check for {dependency}")
             if kind(p) == "settings" and "=" in line:
                 field = line.split("=", 1)[0].strip()
                 if field in (
@@ -271,7 +283,8 @@ def import_git(root: Path, commit: str, out: Path, parent: str | None = None) ->
                 id="fix-" + fix[:12],
                 base=base,
                 fix=fix,
-                description="REVIEW replace with a clean task request",
+                description="REVIEW describe expected behaviour and edge cases for "
+                + ", ".join(edit[:4] or ["the changed module"]),
                 family="review",
                 split="tune",
                 edit=edit or ["review.py"],
@@ -297,7 +310,18 @@ def config(path: Path) -> Config:
 def suggestions(c: Config, root: Path) -> list[dict[str, Any]]:
     base = instructions(root, c.guidance, c.provider)
     result = []
-    for p in offers(base)[:7]:
+    options = offers(base)
+    bundles: list[Profile] = []
+    for path, body in sorted(base.items()):
+        for prefix in ("optional", "duplicate"):
+            numbers = [p.lines[0] for p in options if p.path == path and p.name.startswith(prefix)]
+            if len(numbers) > 1 and any(
+                line.strip() and i not in numbers for i, line in enumerate(body.splitlines(), 1)
+            ):
+                bundles.append(
+                    Profile(name=f"{prefix}-group-{len(bundles) + 1}", path=path, lines=numbers)
+                )
+    for p in (bundles[:2] + options)[:7]:
         vs, _ = variants(c.model_copy(update={"profiles": [p]}), base)
         result.append(
             {

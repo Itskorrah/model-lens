@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 import re
-from typing import Annotated, Literal, Self
+from typing import Annotated, Any, Literal, Self
 
-from pydantic import Field, model_validator
+from pydantic import Field, SerializerFunctionWrapHandler, model_serializer, model_validator
 
 from ..models import Amount, Count, Limits, Name, Record, Text
 from ..serde import digest
@@ -201,6 +201,8 @@ class Design(Record):
 
     @model_validator(mode="after")
     def distinct(self) -> Self:
+        if self.config.mode == "native" and self.backend != "docker":
+            raise ValueError("Native development and grading require Docker")
         for seq in (
             [t.id for t in self.tasks],
             [t.fix for t in self.tasks if t.fix],
@@ -247,8 +249,8 @@ class Event(Record):
 
 
 class Usage(Record):
-    effort: Name | None = Field(default=None, exclude_if=lambda x: x is None)
-    events: list[Event] | None = Field(default=None, max_length=128, exclude_if=lambda x: x is None)
+    effort: Name | None = None
+    events: list[Event] | None = Field(default=None, max_length=128)
 
     input: Count | None = None
     output: Count | None = None
@@ -261,6 +263,15 @@ class Usage(Record):
         default=None, max_length=256
     )
     model: Name | None = None
+
+    @model_serializer(mode="wrap")
+    def serialise(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        # The v1 tuning lock hashes each call. Preserve its exact shape on Pydantic 2.10+.
+        data: dict[str, Any] = handler(self)
+        for key in ("effort", "events"):
+            if data.get(key) is None:
+                data.pop(key, None)
+        return data
 
     def tokens_in(self, provider: str) -> int | None:
         if self.input is None:

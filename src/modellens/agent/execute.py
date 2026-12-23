@@ -248,7 +248,11 @@ def consume(tasks: list[Task], run_id: str) -> bool:
     for t in tasks:
         if t.split != "test":
             continue
-        for value in (t.fix or t.base + t.id, " ".join(t.description.casefold().split())):
+        for value in (
+            t.fix or t.base + t.id,
+            " ".join(t.description.casefold().split()),
+            "family:" + t.family.casefold(),
+        ):
             marker = home / digest(value)
             try:
                 with marker.open("x", encoding="ascii") as f:
@@ -366,12 +370,12 @@ def run(
                     return "tokens" if c.max_tokens else "attempts"
             return None
 
-        if explore:
+        if explore or only or c.provider in ("codex", "claude"):
             consume(
                 [
                     t.model_copy(update={"split": "test"})
                     for t in d.tasks
-                    if not only or t.id == only[0]
+                    if (t.id == only[0] if only else explore or t.split == "tune")
                 ],
                 state.run_id,
             )

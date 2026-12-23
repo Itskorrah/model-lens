@@ -181,3 +181,29 @@ def test_agent_explorer(page, tmp_path, width):
     page.locator("summary").first.click()
     assert "AGENTS.md" in page.locator("#changes").inner_text()
     assert page.locator("body").evaluate("e=>e.scrollWidth<=window.innerWidth")
+
+
+@pytest.mark.parametrize("width", [360, 1440])
+def test_benchmark_dashboard(page, tmp_path, width):
+    from modellens.agent import benchmark_demo, save
+
+    path = tmp_path / "study"
+    save(benchmark_demo(), path)
+    page.set_viewport_size({"width": width, "height": 950})
+    page.goto((path / "report.html").as_uri())
+    assert page.locator("body").evaluate("el=>el.scrollWidth<=window.innerWidth")
+    assert "19.8%" in page.locator("#hero").inner_text()
+    assert page.locator("#ranking tbody tr").count() == 3
+    page.locator("#sort").select_option("tokens")
+    assert "high" in page.locator("#ranking tbody th").first.inner_text()
+    page.locator("#base").select_option("xhigh")
+    page.locator("#challenger").select_option("current")
+    page.locator("#filter").select_option("Regressions")
+    assert page.locator("#matrix tbody tr").count() == 1
+    page.locator("#matrix td button").last.focus()
+    page.keyboard.press("Enter")
+    assert "max(0, units)" in page.locator("#attempts").inner_text()
+    assert page.locator("#attempts li").count() == 4
+    assert "--task returns" in page.locator("#command").input_value()
+    page.locator("#method summary").click()
+    assert "equivalence" in page.locator("#rules").inner_text()

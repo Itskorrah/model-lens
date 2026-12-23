@@ -12,7 +12,7 @@ from ..serde import canonical, parse_json
 from .contract import Config, Event, Files, Usage, Variant, paths
 from .grading import write_files
 from .process import docker_args, environment, execute
-from .runners import Provider, Reply, Request
+from .runners import Provider, Reply, Request, validate_settings
 
 DUMP = """import json,pathlib
 root=pathlib.Path('.')
@@ -81,7 +81,14 @@ def telemetry(output: str, files: list[str]) -> Usage:
     ):
         raise ValueError("incomplete Codex turn")
     for row in rows:
-        if row["type"] in ("error", "turn.failed"):
+        if row["type"] not in (
+            "thread.started",
+            "turn.started",
+            "turn.completed",
+            "item.started",
+            "item.updated",
+            "item.completed",
+        ):
             raise ValueError("failed Codex turn")
         if row["type"] != "item.completed":
             continue
@@ -94,7 +101,15 @@ def telemetry(output: str, files: list[str]) -> Usage:
             if isinstance(arguments, str):
                 arguments = parse_json(arguments)
             ok = item.get("status") == "completed" and not (item.get("result") or {}).get("isError")
-            log.append(describe(arguments["command"], files, ok, item.get("duration_ms")))
+            details = (item.get("result") or {}).get("structuredContent") or {}
+            log.append(
+                describe(
+                    arguments["command"],
+                    files,
+                    ok and details.get("ok", True),
+                    item.get("duration_ms", details.get("ms")),
+                )
+            )
         elif kind == "context_compaction":
             log.append(Event(kind="compact", program="context", ok=True, ms=None))
         elif kind not in ("agent_message", "reasoning", "plan", "todo_list"):
@@ -168,7 +183,12 @@ def fixture(docker: str, name: str, root: Path, req: Request, seconds: int) -> U
     return Usage(
         actions=["tool"] * len(rows),
         events=[
-            describe(cmd, list(req.code | req.guidance), not row["result"]["isError"], None)
+            describe(
+                cmd,
+                list(req.code | req.guidance),
+                not row["result"]["isError"],
+                row["result"]["structuredContent"]["ms"],
+            )
             for cmd, row in zip(commands, rows, strict=True)
         ],
     )
@@ -201,14 +221,6 @@ class Native:
         self.provider.authenticate(env, root)
         command, *argv = exchange(self.docker, name)
         args = [*self.provider.prefix, *self.provider.flags]
-        for feature in (
-            "view_image",
-            "browser_use",
-            "computer_use",
-            "skill_mcp_dependency_install",
-            "mcp_connection_sharing",
-        ):
-            args += ["--disable", feature]
         for k, value in {
             "command": command,
             "args": argv,
@@ -224,10 +236,12 @@ class Native:
                 if self.provider.direct
                 else ["-c", f'model_reasoning_effort="{req.effort}"']
             )
-        code, output = execute([*args, "-"], agent, env, seconds, native_prompt(req))
+        code, output = execute([*args, "-"], agent, env, seconds, native_prompt(req), stream=True)
         if code:
             raise ValueError("Codex execution failed")
-        return telemetry(output, list(req.code | req.guidance))
+        usage = telemetry(output, list(req.code | req.guidance))
+        validate_settings(usage, req.model, req.effort)
+        return usage
 
     def run(self, request: Request, workspace: Path, seconds: int) -> Reply:
         workspace.chmod(0o755)
@@ -289,7 +303,7 @@ class Native:
                 )
             except TimeoutError:
                 return Reply(None, usage, "timeout")
-            except (OSError, KeyError, ValueError, TypeError, AttributeError):
+            except (OSError, KeyError, ValueError, TypeError, AttributeError, RecursionError):
                 return Reply(None, usage, "provider")
             finally:
                 execute([self.docker, "rm", "-f", name], root, env, 15)
