@@ -57,8 +57,28 @@ The caller supplies meaningful system revisions. Replay files are hashed, Python
 
 [Contracts](../src/modellens/agent/contract.py) describe versioned inputs and observations. A [Git reader](../src/modellens/agent/repository.py) projects exact text blobs. Code comes from the task parent, private checks from the reviewed fix and [guidance](../src/modellens/agent/guidance.py) from an independent pinned revision. The explicit subset keeps solution history and unrelated paths out, at the cost of manual dependency selection.
 
-The [runner](../src/modellens/agent/runners.py) takes a closed edit request. A provider gets scoped guidance and code through stdin in an empty directory, with tools disabled. This sacrifices interactive exploration for a measurable input and smaller attack surface. The controller checks guidance hashes, records the request fingerprint, validates additions, changes and deletions, then hands permissible bytes to a [separate grader](../src/modellens/agent/grading.py). Each check starts anew. There is no persistent server, model cache managed by Model Lens, or JavaScript build.
+The structured [runner](../src/modellens/agent/runners.py) takes a closed edit request. A provider gets scoped guidance and code through stdin in an empty directory, with tools disabled. This sacrifices interactive exploration for a measurable input and smaller attack surface. The controller checks guidance hashes, records the request fingerprint, validates additions, changes and deletions, then hands permissible bytes to a [separate grader](../src/modellens/agent/grading.py). Each check starts anew. There is no persistent server, model cache managed by Model Lens, or JavaScript build.
 
 The [scheduler](../src/modellens/agent/execute.py) serialises work with an exclusive journal lock. It reserves each invocation atomically and commits a selection lock before starting confirmation. The [decision layer](../src/modellens/agent/decision.py) builds one complete matrix per phase, running the existing validation and paired assessment for each. Losing systems have no invented confirmation rows. [Storage](../src/modellens/agent/storage.py) seals a separate agent format. Offline verification checks exact file membership, recomputes the lock and verdict, and compares the static report with a fresh render. The original v1 bundle reader remains independent.
 
 [Public API and adapter protocol](agent-experiments.md#python-api-and-other-providers) · [Case study](agent-study.md)
+
+## Native execution
+
+```mermaid
+flowchart LR
+  G[Local Git objects] --> C[Trusted controller]
+  C -->|Task and pinned guidance| P[Codex CLI]
+  P <-->|Authorised calls| A[Provider]
+  P <-->|stdio MCP via docker exec| D[Networkless development container]
+  C -->|Visible seed| D
+  D -->|Final text tree| V[Path and content checks]
+  V -->|Approved edits| T[Fresh offline grading containers]
+  C -->|Protected checks| T
+  T --> E[Local evidence and report]
+  C -->|Journal and sanitised observations| E
+```
+
+The [native adapter](../src/modellens/agent/native.py) keeps authentication with the trusted provider process. A single [terminal tool](../src/modellens/agent/bridge.py) lets the agent explore and iterate. Mounting the host checkout or exposing host shell commands would defeat the clean start. A read-only seed plus a writable container copy keeps mutations out of the source tree. The same controller validates structured and native edit inventories before grading. Custom host runners are unavailable in native mode.
+
+[Exploration](native.md) reuses one complete matrix and computes every baseline comparison. Confirmation retains two independent matrices and one durable selection lock. Both use the same scheduler, token accounting, local exposure ledger and integrity checks. The v2 renderer retains the original v1 template and hashes so old agent reports can still be verified byte for byte.

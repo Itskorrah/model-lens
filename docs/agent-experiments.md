@@ -2,6 +2,8 @@
 
 [Offline case study](agent-study.md) · [Security](../SECURITY.md#agent-experiments) · [Contracts](../src/modellens/agent/contract.py) · [Methods](methodology.md#agent-experiments)
 
+For a terminal, visible tests, ChatGPT login and a full effort comparison, see [native benchmarks](native.md). This guide uses the structured editor and confirmatory design by default.
+
 Test one change to a coding agent on your repository. Each task starts at a pinned commit. A separate grader checks the edit. Tuning selects at most one challenger. Only a fresh held-out comparison can recommend it.
 
 ## Install from this source revision
@@ -76,7 +78,7 @@ effort = "low"
 
 Each overlay starts at `current`. Lines are one-based against that exact guidance revision, independent of older code snapshots. The [fixture guide](../src/modellens/agent/demo.py) has a duplicate on line 3 and explicit optional prose on line 4. A single eligible sentence or a list of eligible lines can be removed. Replacement requires one `Optional: ` line and must reuse its words or a small set of neutral writing terms. A narrow grammar recognises short English preferences such as `Prefer short explanations for small changes.` It skips command syntax, safety terms, tests, scoped conditions and ambiguous formatting. Review even apparently harmless edits. No safe suggestions means supply a different effort or model, or deliberately mark an optional preference in a new guidance commit.
 
-To isolate one skill, use `omit_skill = ".agents/skills/example/SKILL.md"` alone in a named profile. Its author must have included `<!-- model-lens: optional-skill -->` on its own line. The runner withholds that text without deleting anything. To hold guidance fixed across model versions, put `model` in the top level and a different `model` in a profile. Supported effort values are `low`, `medium` and `high`, subject to the CLI and model. A change of both model and effort is flagged. Identical variants are rejected. At most seven alternatives can compete.
+To isolate one skill, use `omit_skill = ".agents/skills/example/SKILL.md"` alone in a named profile. Its author must have included `<!-- model-lens: optional-skill -->` on its own line. The runner withholds that text without deleting anything. To hold guidance fixed across model versions, put `model` in the top level and a different `model` in a profile. Supported effort requests are `low`, `medium`, `high`, `xhigh` and `max`, subject to the CLI and model. A change of both model and effort is flagged. Identical variants are rejected. At most seven alternatives can compete.
 
 ### Calibrate, plan and run
 
@@ -137,7 +139,7 @@ assert decision.test["concise"].paired.regressions == 1
 
 `load(config_path, root, "docker")` returns a `Design` and projected files. `plan(design)` is passive. Supply a design bound to `runtime(design)` via `model_copy(update={"runtime": runtime(design)})` for `calibrate(design, root, receipt)`. Explicitly calling this SDK function executes your reviewed grading commands. `run(design, root, out, allow_exec=True, allow_live=True, receipt=receipt, cap=24)` checks the receipt. `verify`, `compare` and `export` use saved evidence.
 
-To supply another trusted Python adapter pass `runner=...` to `run`. Implement the [Runner protocol](../src/modellens/agent/runners.py) with a stable `version` and `run(request, workspace, seconds) -> Reply`. Honour the deadline, model and effort. Accept only the exposed `Request`, never fetch history, use a fresh session and keep credentials out of tools. Return a map of full UTF-8 replacements or null deletions, or edit the disposable workspace and return an empty map. Report measured usage and a sanitised action list, leaving unknown fields unset. Report estimated spend separately. Use `failure="provider"` for a failed call. Custom Python runs with host access and must be audited. Choose the appropriate instruction projection in `provider`. No config can dynamically import Python.
+In structured mode, to supply another trusted Python adapter pass `runner=...` to `run`. Implement the [Runner protocol](../src/modellens/agent/runners.py) with a stable `version` and `run(request, workspace, seconds) -> Reply`. Honour the deadline, model and effort. Accept only the exposed `Request`, never fetch history, use a fresh session and keep credentials out of tools. Return a map of full UTF-8 replacements or null deletions, or edit the disposable workspace and return an empty map. Report measured usage and a sanitised action list, leaving unknown fields unset. Report estimated spend separately. Use `failure="provider"` for a failed call. Custom Python runs with host access and must be audited. Choose the appropriate instruction projection in `provider`. No config can dynamically import Python.
 
 ## CI
 

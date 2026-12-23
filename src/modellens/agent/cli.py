@@ -11,7 +11,7 @@ from typing import Any
 
 from ..serde import canonical, digest
 from .contract import Design
-from .demo import replay
+from .demo import benchmark_demo, replay
 from .execute import plan, run
 from .grading import calibrate, runtime
 from .guidance import variants
@@ -22,6 +22,14 @@ from .storage import compare, export, save, verify
 
 def register(p: argparse.ArgumentParser) -> None:
     subs = p.add_subparsers(dest="action", required=True)
+    from .benchmark import register as register_benchmark
+
+    register_benchmark(
+        subs.add_parser("benchmark", help="Compare reasoning levels or rank repository history")
+    )
+    subs.add_parser(
+        "doctor", help="Probe installed providers and authentication without model calls"
+    ).add_argument("--json", action="store_true")
     for cmd, help_text in {
         "demo": "Replay Parcel Desk offline; no agent, execution or credentials",
         "init": "Create an editable TOML with a frozen guidance revision",
@@ -67,6 +75,11 @@ def register(p: argparse.ArgumentParser) -> None:
             s.add_argument("--patch", action="store_true", required=True)
             s.add_argument("--experimental", metavar="PROFILE")
         if cmd == "demo":
+            s.add_argument(
+                "--benchmark",
+                action="store_true",
+                help="Explore synthetic reasoning-effort profiles",
+            )
             s.add_argument("--positive", action="store_true", help="Test duplicate removal instead")
         if cmd == "rerun":
             s.add_argument("--task", required=True)
@@ -131,9 +144,12 @@ def rewrite(args: argparse.Namespace) -> dict[str, Any]:
         )
     )
     try:
-        message, usage = Provider(c.provider, e.design.variants).call(
-            prompt, c.model, c.effort, c.seconds
+        provider = (
+            Provider(c.provider, e.design.variants, subscription=True)
+            if c.auth == "subscription"
+            else Provider(c.provider, e.design.variants)
         )
+        message, usage = provider.call(prompt, c.model, c.effort, c.seconds)
     except (TypeError, AttributeError, KeyError, ValueError) as exc:
         raise ValueError("provider rewrite unavailable") from exc
     if not isinstance(message, str) or len(message.strip()) >= len(line.removeprefix("Optional: ")):
@@ -158,6 +174,14 @@ def dispatch(a: argparse.Namespace) -> int:
         return 0
 
     cmd = a.action
+    if cmd == "doctor":
+        from .capabilities import doctor
+
+        return emit(doctor())
+    if cmd == "benchmark":
+        from .benchmark import benchmark
+
+        return benchmark(a)
     if cmd == "init":
         out = a.out or a.repo / ".model-lens"
         initialise(a.repo, out)
@@ -211,7 +235,9 @@ def dispatch(a: argparse.Namespace) -> int:
             return 2 if set(results.values()) - {"validated", "manual"} else 0
     out = a.out or Path("lens-runs") / datetime.now(UTC).strftime("agent-%Y%m%dT%H%M%S-%fZ")
     if cmd == "demo":
-        d = save(replay(a.positive), out)
+        if a.positive and a.benchmark:
+            raise ValueError("choose one demo")
+        d = save(benchmark_demo() if a.benchmark else replay(a.positive), out)
     elif cmd == "replay":
         d = save(verify(a.bundle)[0], out)
     else:
@@ -226,7 +252,12 @@ def dispatch(a: argparse.Namespace) -> int:
         else:
             receipt = a.config.with_name("calibration.json")
         if design.backend == "replay":
-            d = save(replay(design.config.profiles[0].lines == [3], only), out)
+            d = save(
+                benchmark_demo(only)
+                if design.config.experiment == "explore"
+                else replay(design.config.profiles[0].lines == [3], only),
+                out,
+            )
         else:
             d = run(
                 design.model_copy(update={"private": a.private}),

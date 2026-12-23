@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 import re
-from typing import Annotated, Literal, Self
+from typing import Annotated, Any, Literal, Self
 
-from pydantic import Field, model_validator
+from pydantic import Field, SerializerFunctionWrapHandler, model_serializer, model_validator
 
 from ..models import Amount, Count, Limits, Name, Record, Text
 from ..serde import digest
@@ -91,7 +91,7 @@ class Profile(Record):
     replace: Text | None = None
     omit_skill: str | None = None
     model: Name | None = None
-    effort: Literal["low", "medium", "high"] | None = None
+    effort: Literal["low", "medium", "high", "xhigh", "max"] | None = None
 
     @model_validator(mode="after")
     def coherent(self) -> Self:
@@ -110,19 +110,36 @@ class Profile(Record):
         return self
 
 
+class Price(Record):
+    version: Literal[1]
+    source: Text
+    model: Name
+    input: Amount
+    cached: Amount
+    output: Amount
+
+
 class Config(Record):
+    mode: Literal["structured", "native"] = "structured"
+    auth: Literal["api", "subscription"] = "api"
+    experiment: Literal["confirm", "explore"] = "confirm"
+    prices: list[Price] = Field(default_factory=list, max_length=8)
+    strategy: Literal["standard", "ultra", "persistent"] = "standard"
+
     version: Literal[1]
     guidance: Revision
     provider: Literal["codex", "claude", "fixture", "replay"] = "codex"
     model: Name | None = None
-    effort: Literal["low", "medium", "high"] | None = None
+    effort: Literal["low", "medium", "high", "xhigh", "max"] | None = None
     image: Annotated[str, Field(pattern=r"^[a-z0-9][a-z0-9./:_-]*@sha256:[0-9a-f]{64}$")] | None = (
         None
     )
     profiles: list[Profile] = Field(default_factory=list, max_length=7)
     repeats: int = Field(default=1, ge=1, le=10)
     seed: int = Field(default=17, ge=0, le=2**31)
-    objective: Literal["quality", "cost_usd"] = "quality"
+    objective: Literal[
+        "quality", "cost_usd", "tokens", "latency_ms", "estimated_usd", "balanced"
+    ] = "quality"
     min_gain: float = Field(default=0.0, ge=0)
     limits: Limits = Field(
         default_factory=lambda: Limits(min_cases=5, max_regressions=0, min_delta_lower=0)
@@ -134,6 +151,16 @@ class Config(Record):
 
     @model_validator(mode="after")
     def supported(self) -> Self:
+        if self.strategy != "standard":
+            raise ValueError(
+                f"{self.strategy} is a separate strategy. Delegation and persistent state are unavailable under isolation"
+            )
+        if self.auth == "subscription" and self.provider != "codex":
+            raise ValueError("subscription requires Codex")
+        if self.mode == "native" and self.provider not in {"fixture", "codex"}:
+            raise ValueError("native workspace support requires Codex or fixture")
+        if len({p.model for p in self.prices}) != len(self.prices):
+            raise ValueError("duplicate pricing model")
         if self.budget_usd is not None:
             raise ValueError("a hard financial ceiling cannot be guaranteed by these CLIs")
         if any(
@@ -174,6 +201,8 @@ class Design(Record):
 
     @model_validator(mode="after")
     def distinct(self) -> Self:
+        if self.config.mode == "native" and self.backend != "docker":
+            raise ValueError("Native development and grading require Docker")
         for seq in (
             [t.id for t in self.tasks],
             [t.fix for t in self.tasks if t.fix],
@@ -211,7 +240,18 @@ class Design(Record):
         raise ValueError("unknown profile")
 
 
+class Event(Record):
+    kind: Literal["command", "read", "write", "test", "explore", "compact", "delegate"]
+    program: Text
+    ms: Amount | None
+    ok: bool
+    paths: list[str] = Field(default_factory=list, max_length=10)
+
+
 class Usage(Record):
+    effort: Name | None = None
+    events: list[Event] | None = Field(default=None, max_length=128)
+
     input: Count | None = None
     output: Count | None = None
     cached: Count | None = None
@@ -223,6 +263,15 @@ class Usage(Record):
         default=None, max_length=256
     )
     model: Name | None = None
+
+    @model_serializer(mode="wrap")
+    def serialise(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        # The v1 tuning lock hashes each call. Preserve its exact shape on Pydantic 2.10+.
+        data: dict[str, Any] = handler(self)
+        for key in ("effort", "events"):
+            if data.get(key) is None:
+                data.pop(key, None)
+        return data
 
     def tokens_in(self, provider: str) -> int | None:
         if self.input is None:
@@ -299,7 +348,7 @@ class Lock(Record):
 
 
 class Evidence(Record):
-    version: Literal[1] = 1
+    version: Literal[1, 2] = 2
     design: Design
     attempts: list[Attempt]
     lock: Lock | None

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- [Native benchmarks](docs/native.md) add passive CLI and login diagnostics, ranked Git drafts, an isolated Codex terminal, explicit ChatGPT authentication and per-attempt activity.
+- Explore all reasoning profiles with paired outcomes, token and time comparisons, estimated API pricing and Pareto frontiers. Confirm one locked change separately. Existing TOML defaults to structured edits and confirmation. New agent evidence uses v2. Existing bundles remain verifiable.
+
 - Compare frozen coding-agent instructions, skills, models and effort on calibrated Git tasks. Run Codex or Claude Code with explicit permission, or replay the offline Parcel Desk example.
 - Inspect paired regressions, export verified proposals and gate saved agent evidence in CI. Existing evaluation commands and v1 bundles remain supported. See the [guide](docs/agent-experiments.md).
 

@@ -11,6 +11,14 @@ from pathlib import Path
 from typing import Any, Protocol
 
 from ..serde import canonical, parse_json
+from .capabilities import (
+    SESSION_REMEDY,
+    clean_session,
+    effort_levels,
+    login,
+    negotiate,
+    session_home,
+)
 from .contract import SECRET, Files, Usage, Variant
 from .process import environment, execute
 
@@ -29,7 +37,19 @@ CODEX = [
     "--no-subagents",
     "--strict-config",
 ]
-for feature in ("shell_tool", "unified_exec", "hooks", "plugins", "apps", "multi_agent_v2"):
+for feature in (
+    "shell_tool",
+    "shell_snapshot",
+    "hooks",
+    "plugins",
+    "apps",
+    "multi_agent_v2",
+    "view_image",
+    "browser_use",
+    "computer_use",
+    "skill_mcp_dependency_install",
+    "mcp_connection_sharing",
+):
     CODEX.extend(["--disable", feature])
 CLAUDE = [
     "-p",
@@ -134,6 +154,8 @@ def events(provider: str, output: str) -> tuple[str, Usage]:
             cached=u.get("cached_input_tokens"),
             reasoning=u.get("reasoning_output_tokens"),
             actions=[],
+            model=rows[-1].get("model"),
+            effort=rows[-1].get("reasoning_effort"),
         )
     result = parse_json(output)
     if (
@@ -156,11 +178,30 @@ def events(provider: str, output: str) -> tuple[str, Usage]:
     )
 
 
+def validate_settings(usage: Usage, model: str | None, effort: str | None) -> None:
+    if (model and usage.model and model != usage.model) or (
+        effort and usage.effort and effort != usage.effort
+    ):
+        raise ValueError("Codex reported different model or effort")
+
+
 class Provider:
-    def __init__(self, provider: str, variants: list[Variant], *, prefix: list[str] | None = None):
+    def __init__(
+        self,
+        provider: str,
+        variants: list[Variant],
+        *,
+        prefix: list[str] | None = None,
+        subscription: bool = False,
+        native: bool = False,
+    ):
         self.provider = provider
         self.key = KEYS[provider]
-        if not os.environ.get(self.key):
+        self.subscription = subscription
+        self.direct = True
+        if subscription and provider != "codex":
+            raise ValueError("ChatGPT authentication requires Codex")
+        if not subscription and not os.environ.get(self.key):
             raise ValueError(f"set {self.key} for this invocation only")
         exe = shutil.which(provider)
         if not prefix and (not exe or exe.lower().endswith((".bat", ".cmd"))):
@@ -174,8 +215,19 @@ class Provider:
             status, help_text = execute(
                 self.prefix + (["exec"] if provider == "codex" else []) + ["--help"], root, env, 15
             )
+            if provider == "codex":
+                self.flags, self.direct = negotiate(
+                    CODEX, help_text, native=native, subscription=subscription
+                )
+            if subscription:
+                self.authenticate(env, root)
+            for variant in variants:
+                if variant.effort and variant.effort not in effort_levels(help_text):
+                    raise ValueError(
+                        f"{provider} does not advertise effort {variant.effort} for profile {variant.name}. Check --help."
+                    )
             required = {flag for flag in self.flags if flag.startswith("--")}
-            if any(v.effort for v in variants):
+            if any(v.effort for v in variants) and self.direct:
                 required.add("--effort")
             if any(v.model for v in variants):
                 required.add("--model")
@@ -191,6 +243,18 @@ class Provider:
                 )
             self.version = f"{provider} {match[0]}"
 
+    def authenticate(self, env: dict[str, str], root: Path) -> None:
+        if self.subscription:
+            if login(self.prefix, root) != "subscription":
+                raise ValueError(
+                    "No confirmed ChatGPT login in CODEX_HOME. Run codex login. API fallback disabled."
+                )
+            if not clean_session():
+                raise ValueError(SESSION_REMEDY)
+            env["CODEX_HOME"] = str(session_home())
+        else:
+            env[self.key] = os.environ[self.key]
+
     def call(
         self, prompt: str, model: str | None, effort: str | None, seconds: int
     ) -> tuple[str, Usage]:
@@ -198,17 +262,24 @@ class Provider:
         if model:
             args += ["--model", model]
         if effort:
-            args += ["--effort", effort]
+            args += (
+                ["--effort", effort]
+                if self.direct
+                else ["-c", f'model_reasoning_effort="{effort}"']
+            )
         if self.provider == "codex":
             args += ["-"]
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
             env = environment(root)
-            env[self.key] = os.environ[self.key]
-            status, output = execute(args, root, env, seconds, prompt)
+            self.authenticate(env, root)
+            status, output = execute(args, root, env, seconds, prompt, stream=True)
             if status:
                 raise ValueError("provider exited unsuccessfully")
-        return events(self.provider, output)
+        message, usage = events(self.provider, output)
+        if self.provider == "codex":
+            validate_settings(usage, model, effort)
+        return message, usage
 
     def run(self, request: Request, workspace: Path, seconds: int) -> Reply:
         try:

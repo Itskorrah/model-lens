@@ -24,8 +24,8 @@ class Existing(unittest.TestCase):
 """
 
 
-def create(root: Path, image: str | None = None) -> Path:
-    root.mkdir(mode=0o700)
+def create(root: Path, image: str | None = None, native: bool = False) -> Path:
+    root.mkdir(mode=0o700, parents=True)
 
     def git(*args):
         return subprocess.check_output(
@@ -50,6 +50,11 @@ def create(root: Path, image: str | None = None) -> Path:
     git("init", "-q")
     (root / "AGENTS.md").write_bytes(GUIDE.encode())
     (root / "answer.txt").write_bytes(b"never projected\n")
+    if native:
+        (root / "test_visible.py").write_bytes(
+            b"import unittest\nfrom parcel import adjust\nclass Visible(unittest.TestCase):\n    def test_direction(self):\n        self.assertLess(adjust(-1), 0)\n"
+        )
+        git("add", "test_visible.py")
     for phase, description, base, fixed, expected in [
         ("tune", "Keep the sign of inventory adjustments.", "abs(units)", "units", "-3"),
         (
@@ -84,6 +89,8 @@ def create(root: Path, image: str | None = None) -> Path:
             description=description,
             reviewed=True,
         )
+        if native:
+            task["files"].append("test_visible.py")
         task["target"]["failure"] = "signed adjustment"
         path.write_text(json.dumps(task) + "\n", encoding="utf-8")
     config = control / "experiment.toml"
@@ -111,5 +118,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("root", type=Path)
     parser.add_argument("--image")
+    parser.add_argument("--native", action="store_true", help="Include a visible development test")
     args = parser.parse_args()
-    print(create(args.root, args.image))
+    print(create(args.root, args.image, args.native))
