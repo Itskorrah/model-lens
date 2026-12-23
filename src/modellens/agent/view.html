@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en-AU"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-HASH'; base-uri 'none'; form-action 'none'">
+<title>Agent experiments · Model Lens</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f6fb;color:#1f233b;font:15px/1.55 system-ui,sans-serif;overflow-wrap:anywhere}main,header{max-width:1200px;margin:auto;padding:20px 4%}
+header,.bar,.row{display:flex;align-items:center;gap:14px;flex-wrap:wrap}header{border-bottom:1px solid #dedfea}header b{font-size:19px;letter-spacing:-.6px}.tag{font-size:12px;font-weight:650;background:#e6e2fc;color:#4933ad;border-radius:6px;padding:5px 10px;margin-left:auto}
+.logo{display:inline-block;border:5px solid #614acf;border-radius:50%;width:24px;height:24px;box-shadow:inset 0 0 0 3px white;background:#7664db}h1,h2,h3,p{margin:0}h1{font-size:clamp(30px,4vw,48px);letter-spacing:-.045em;line-height:1.2;margin:6px 0}h2{font-size:22px;letter-spacing:-.5px}h3{font-size:17px;margin:14px 0 6px}small,.sub{font-size:13px;color:#525d75}.eyebrow{font-size:12px;color:#5540ba;font-weight:bold;letter-spacing:1.2px;text-transform:uppercase}section,details{background:white;border:1px solid #dddfea;border-radius:14px;padding:20px 24px;margin:0 0 16px}summary,button,select{cursor:pointer;font:inherit;font-weight:600}button,select,input{max-width:100%;border:1px solid #d6d8e7;padding:7px 12px;border-radius:7px;background:white;color:#453697}button:hover{background:#edeafa}button.primary{background:#513aba;color:white;border-color:#513aba}button:focus-visible,summary:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #2454eb;outline-offset:3px}#hero{border-top:4px solid #6050be}.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin:18px 0}.stats>div{border-left:2px solid #e6e3f7;padding-left:14px}.stats b{display:block;font-size:25px;letter-spacing:-.7px}.bad,.good,.note,.neutral{padding:9px 13px;border-radius:8px;font-weight:600}.bad{background:#fff0e8;color:#923a1c}.good{color:#08604b;background:#ddf6ed}.note{background:#efedff;color:#493695}.neutral{background:#edf0f6;color:#4b5673}.row{justify-content:space-between}.bar{margin:14px 0}.scroll{overflow:auto}table{border-collapse:collapse;width:100%;text-align:left}td,th{border-bottom:1px solid #e3e4ee;padding:9px 6px;vertical-align:middle}th{font-size:13px;color:#535673}tbody th{color:#20243c;text-align:left}td button{font-size:13px;min-width:80px;border-color:transparent}td button[aria-pressed=true]{border:2px solid #6551bf}pre{white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;background:#1e2239;color:#f6f6fe;padding:14px;font-size:13px;max-height:360px;overflow:auto;border-radius:9px}pre span{display:block}.del{color:#ffc7b4}.add{color:#88edd8}.split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}#inspect{border-left:3px solid #6251ca;padding:12px 16px;min-width:0;background:#f7f7fc;border-radius:8px}#inspect details{padding:10px;margin:10px 0}#command{width:100%;padding:9px;margin:5px 0;font-family:monospace}label{font-size:14px}a{color:#4833b4}#why{font-size:17px}.wide{max-width:100%}li{margin:5px 0}footer{color:#58617a;font-size:13px;margin-bottom:40px}
+@media(max-width:850px){.split{grid-template-columns:1fr}.stats{grid-template-columns:1fr 1fr}.stats b{font-size:20px}section,details{padding:15px}header,main{padding:14px}.tag{margin:0}.stats>div{padding-left:8px}.bar{gap:8px}td button{min-width:0;padding:6px}td,th{padding:7px 4px}}
+</style></head>
+<body><header><i class="logo"></i><b>Model Lens</b> / Agent experiments <span class="tag" id="source"></span></header>
+<main>
+<section id="hero" aria-live="polite"></section>
+<details><summary>Selection lock &amp; exact configuration changes</summary><div id="changes"></div></details>
+<section><div class="row"><h2>Task explorer</h2><div><button id="tune">Tuning</button> <button id="test">Held out</button></div></div>
+<div class="bar"><label>Profile <select id="profile"></select></label><label>Show <select id="filter"><option>All tasks</option><option>Regressions</option><option>Wins</option><option>Both passed</option><option>Both failed</option></select></label></div>
+<p id="counts" aria-live="polite"></p><div class="split"><div class="scroll"><table id="matrix" aria-label="Task outcomes by profile"></table></div><div id="inspect" tabindex="-1"></div></div></section>
+<details><summary>Measurements, uncertainty &amp; limits</summary><div id="metrics"></div></details>
+<footer>Private local evidence · Treat tasks and edits as source code. Small samples and related tasks limit inference. Repeats must all pass and do not increase the sample size. Intervals assume independent tasks. Missing prices remain unknown.</footer>
+</main>
+<script type="application/json" id="data">PAYLOAD</script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id), [e,d]=JSON.parse($('data').textContent), cfg=e.design.config, lock=e.lock, variants=e.design.variants;
+const esc=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'","&#39;");
+const pct=v=>(v*100).toFixed(1)+'%', money=v=>v==null?'Unknown':'$'+v.toFixed(4), num=v=>v==null?'Unknown':Number(v.toFixed(2)), pp=x=>(x*100).toFixed(1)+' pp';
+const pre=diff=>'<pre>'+diff.trimEnd().split('\n').map(s=>'<span class="'+(s.startsWith('-')?'del':s.startsWith('+')?'add':'')+'">'+esc(s)+'</span>').join('')+'</pre>';
+const rows=(t,n)=>e.attempts.filter(a=>a.task===t.id&&a.profile===n), pass=a=>a.status==='graded'&&a.checks.every(c=>c.status==='passed');
+const ok=(t,n)=>rows(t,n).length&&rows(t,n).every(pass), outcome=(t,n)=>ok(t,'current')?(ok(t,n)?'Both passed':'Regressions'):(ok(t,n)?'Wins':'Both failed');
+const sim=['replay','fixture'].includes(cfg.provider);
+$('source').textContent=cfg.provider==='replay'?'Parcel Desk  /  Simulated replay':(sim?'Simulated agent':cfg.provider+'  /  Measured')+' · '+e.design.backend;
+const selected=lock?.name, score=d.test[selected], base=d.test.current?.metrics, pair=score?.paired;
+let phase=score?'test':'tune', profile=selected||variants[1].name;
+const lost=e.design.tasks.find(t=>t.split==='test'&&outcome(t,profile)==='Regressions');
+const stat=(title,val,note)=>'<div><small>'+title+'</small><b>'+val+'</b><small>'+note+'</small></div>';
+let cost=base?.resources.cost_usd,after=score?.metrics.resources.cost_usd;
+let saving=cost==null||after==null?'Unknown':cost>0?pct((cost-after)/cost):money(cost-after);
+const headline=d.verdict==='Recommend'?'Recommend '+esc(selected):d.verdict==='Keep current'?'Keep current guidance':d.verdict;
+$('hero').innerHTML='<div class="eyebrow">'+(score?'Held-out decision · current vs '+esc(selected):'Decision · '+e.attempts.length+' attempts')+'</div><h1>'+headline+'</h1><p id="why">'+esc(d.reason)+'</p>'+
+(score?'<div class="stats">'+stat('Tasks passed',base.passed+' → '+score.metrics.passed,'of '+base.cases+' held out')+stat('Paired change',pp(pair.delta),'95% CI '+pair.interval.map(pp).join(' to '))+stat('Cost saved',saving,money(cost)+' → '+money(after)+' / attempt')+stat('Regressions',pair.regressions,pair.wins+' wins · '+score.metrics.critical+' critical failures')+'</div>':'')+
+(lost?'<div class="bad row"><span>'+esc(lost.id)+' · '+esc(lost.description)+'</span><button id="jump">Inspect regression ↓</button></div>':score?'<p class="good">No regressions observed · Review limits and the exact diff before applying.</p>':'<p class="note">Confirmation unavailable · Review selection and collect fresh evidence.</p>')+
+'<p class="sub">'+(sim?'Synthetic behaviour. No evidence about commercial models. ':'')+(score?'Tuning chose '+esc(selected)+' on '+d.tune.current.metrics.cases+' tasks. Only that profile and current reached confirmation.':'')+'</p>';
+$('changes').innerHTML='<p>Frozen guidance '+esc(cfg.guidance)+' · Objective '+esc(cfg.objective)+' · Seed '+cfg.seed+'</p>'+variants.map(v=>'<h3>'+esc(v.name)+' '+(v.name===selected?'· Locked':'')+'</h3><p>'+esc(lock?.reasons[v.name]||v.reason)+'</p><p>'+esc(v.changes.join(', '))+(v.changes.length>1?' · Multiple variables changed':'')+'</p><small>'+esc(v.reason)+' · '+esc(v.model||'Provider default')+' · '+esc(v.effort||'Default effort')+'</small>'+(v.patch?pre(v.patch):'')).join('');
+function inspect(t,n,focus){
+ const attempts=rows(t,n), el=$('inspect');
+ el.innerHTML='<div class="eyebrow">'+esc(n)+' / '+esc(t.id)+(t.critical?' · Critical':'')+'</div><h3>'+esc(t.description)+'</h3><small>Base '+esc(t.base)+'</small>'+attempts.map((a,i)=>'<details '+(i===0?'open':'')+'><summary>Attempt '+a.repeat+' · '+(pass(a)?'Passed':esc(a.status==='graded'?'Failed':a.status))+' · '+num(a.ms)+' ms</summary>'+
+ a.checks.map((c,j)=>'<p>'+(j?'Regression':'Target')+' · '+esc(c.status)+' · '+(c.count??'?')+' tests · '+num(c.ms)+' ms</p>').join('')+
+ (a.diff?pre(a.diff):'<p>Source diff withheld or no edits.</p>')+'<small>'+a.lines+' changed lines · '+(a.calls.length-1)+' retries</small>'+a.calls.map(c=>'<p class="sub">'+esc(c.actions?.join(' → ')||'No action detail')+' · '+money(c.usd)+'<br>Tokens · in '+num(c.input)+' / out '+num(c.output)+' / cached '+num(c.cached)+' / write '+num(c.writing)+' / reasoning '+num(c.reasoning)+'</p>').join('')+'</details>').join('')+
+ '<label>Clean diagnostic rerun<input readonly id="command"></label><button id="copy">Copy command</button>';
+ const here=decodeURIComponent(location.pathname.split('/').at(-2));
+ $('command').value='model-lens agent rerun '+(/^[\w.-]+$/.test(here)?'lens-runs/'+here:'BUNDLE')+' --task '+t.id+' --profile '+n+(cfg.provider==='replay'?'':' --allow-exec'+(cfg.provider==='fixture'?'':' --allow-live')+(e.design.backend==='trusted'?' --trusted-local':''))+' -o lens-runs/recheck';
+ $('copy').onclick=()=>{$('command').select();$('copy').textContent=document.execCommand('copy')?'Copied':'Press Ctrl/Cmd+C'};
+ for(const b of document.querySelectorAll('td button'))b.setAttribute('aria-pressed',String(b.dataset.id===t.id&&b.dataset.name===n));
+ if(focus)el.focus();
+}
+function draw(reset=false){
+ let tasks=e.design.tasks.filter(t=>t.split===phase&&rows(t,profile).length);
+ if(e.design.diagnostic)tasks=e.design.tasks.filter(t=>t.id===e.attempts[0].task);
+ let names=e.design.diagnostic?[e.attempts[0].profile]:['current',profile];
+ const outcomes=['Wins','Regressions','Both passed','Both failed'];
+ $('counts').textContent=e.design.diagnostic?'Diagnostic only':outcomes.map(s=>s+' '+tasks.filter(t=>outcome(t,profile)===s).length).join('   ·   ');
+ if(reset)$('filter').selectedIndex=0;
+ if($('filter').selectedIndex)tasks=tasks.filter(t=>outcome(t,profile)===$('filter').value);
+ $('matrix').innerHTML='<thead><tr><th>Task</th>'+names.map(n=>'<th>'+esc(n)+'</th>').join('')+'</tr></thead><tbody>'+tasks.map(t=>'<tr><th scope="row">'+esc(t.id)+'</th>'+names.map(n=>{
+ const yes=ok(t,n),label=yes?'Pass':'Fail',changed=n!=='current'&&yes!==ok(t,'current');
+ return '<td><button data-id="'+esc(t.id)+'" data-name="'+esc(n)+'" aria-label="'+esc(t.id+' '+n+' '+label)+'" class="'+(changed?yes?'good':'bad':yes?'neutral':'note')+'">'+label+(changed?(yes?' ↑':' ↓'):'')+'</button></td>'}).join('')+'</tr>').join('')+'</tbody>';
+ for(const b of document.querySelectorAll('td button'))b.onclick=()=>inspect(tasks.find(t=>t.id===b.dataset.id),b.dataset.name,true);
+ if(tasks.length)inspect(tasks.find(t=>outcome(t,profile)==='Regressions')||tasks[0],names.at(-1),false);
+ else $('inspect').textContent='No matching attempts.';
+}
+function toggle(p){
+ phase=p;
+ const opts=variants.slice(1).filter(v=>p==='tune'||v.name===selected);
+ $('profile').innerHTML=opts.map(v=>'<option>'+esc(v.name)+'</option>').join('');
+ if(!opts.some(v=>v.name===profile))profile=opts[0]?.name;
+ $('profile').value=profile;
+ for(const id of ['tune','test']){$(id).className=id===p?'primary':'';$(id).setAttribute('aria-pressed',String(id===p))}
+ draw(true);
+}
+$('metrics').innerHTML='<p>'+esc(e.design.runtime)+' · '+esc(e.design.adapter)+' · '+cfg.repeats+' repeats</p>'+['tune','test'].map(p=>Object.entries(d[p]).map(([name,s])=>{
+ const m=s.metrics,r=m.resources;
+ return '<h3>'+(p==='test'?'Held out':'Tuning')+' · '+esc(name)+'</h3><p>'+pct(m.rate)+' passed · '+m.unstable+' inconsistent · '+num(r.p95_ms)+' ms p95 · '+num(r.tokens)+' mean tokens · '+money(m.passed&&r.cost_usd!=null?r.cost_usd*m.attempts/m.passed:null)+' per success including failures</p><p>'+s.gates.map(g=>esc(g.name)+' '+num(g.actual)+' '+esc(g.op)+' '+g.threshold+(g.passed?' ✓':' failed')).join(' · ')+'</p>'}).join('')).join('');
+$('tune').onclick=()=>toggle('tune');$('test').onclick=()=>toggle('test');$('test').disabled=!score;
+$('profile').onchange=()=>{profile=$('profile').value;draw(true)};$('filter').onchange=()=>draw();
+if($('jump'))$('jump').onclick=()=>{toggle('test');$('filter').value='Regressions';draw();$('inspect').focus()};
+toggle(phase);
+</script></body></html>
