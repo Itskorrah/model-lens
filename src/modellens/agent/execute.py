@@ -6,7 +6,7 @@ import sys
 import tempfile
 import time
 import uuid
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
@@ -20,6 +20,7 @@ from .contract import SECRET, Attempt, Design, Evidence, Files, Lock, Task, Usag
 from .decision import Decision, schedule, select, validate_attempt
 from .grading import calibrated, grade, runtime, write_files
 from .guidance import difference, inventory, sha, variants
+from .native import Native, native_prompt
 from .repository import Snapshot, instructions, snapshot
 from .runners import Fixture, Provider, Reply, Request, Runner
 from .storage import atomic, read, save
@@ -57,9 +58,9 @@ def plan(d: Design) -> dict[str, Any]:
     phases = {}
     attempts = 0
     wall = 0
-    for phase in ("tune", "test"):
-        tasks = [t for t in d.tasks if t.split == phase]
-        profiles = len(d.variants) if phase == "tune" else 2
+    for phase in ("all",) if c.experiment == "explore" else ("tune", "test"):
+        tasks = [t for t in d.tasks if phase == "all" or t.split == phase]
+        profiles = len(d.variants) if phase != "test" else 2
         count = len(tasks) * profiles * c.repeats
         attempts += count
         wall += sum(
@@ -83,9 +84,13 @@ def plan(d: Design) -> dict[str, Any]:
         "cost": "Unknown. No hard USD cap. Provider-internal requests and retries are not bounded by invocation count.",
         "backend": d.backend,
         "provider": c.provider,
+        "mode": c.mode,
+        "auth": c.auth,
+        "experiment": c.experiment,
+        "objective": c.objective,
         "exposure": "None"
         if c.provider == "fixture"
-        else "Task description, edit names, selected source and projected instructions",
+        else "Task description, edit names, selected source, instructions and visible terminal output",
         "guidance": c.guidance,
         "profiles": [
             v.model_dump() | {"multiple_variables": len(v.changes) > 1} for v in d.variants
@@ -159,7 +164,9 @@ def attempt(
     if {k: sha(val) for k, val in guidance.items()} != v.instructions:
         raise ValueError("guidance identity mismatch")
     req = Request(t.description, t.edit.copy(), s.source.copy(), guidance.copy(), v.model, v.effort)
-    request = digest(req.prompt())
+    request = digest(
+        [native_prompt(req), v.identity, s.source] if d.config.mode == "native" else req.prompt()
+    )
     start = time.monotonic()
 
     def finish(
@@ -211,6 +218,10 @@ def attempt(
             if reply.failure == "provider" and retry < d.config.retries:
                 atomic(journal, state)
                 continue
+            if reply.failure == "policy":
+                return finish("policy")
+            if reply.failure == "infrastructure":
+                return finish("infrastructure")
             if reply.failure:
                 return finish(
                     "invalid_patch"
@@ -262,6 +273,7 @@ def run(
     only: tuple[str, str] | None = None,
     receipt: Path | None = None,
     runner: Runner | None = None,
+    progress: Callable[[str], None] | None = None,
 ) -> Decision:
     if not allow_exec or (design.backend == "trusted" and not trusted_local):
         raise ValueError("require --allow-exec and explicit --trusted-local for host execution")
@@ -282,12 +294,21 @@ def run(
     vs, materials = variants(c, instructions(root, c.guidance, c.provider))
     if vs != d.variants:
         raise ValueError("frozen instructions changed")
-    if not runner:
-        runner = Fixture() if c.provider == "fixture" else Provider(c.provider, d.variants)
+    if c.mode == "native":
+        if d.backend != "docker" or runner is not None:
+            raise ValueError("Native benchmarks require the isolated Docker runner")
+        runner = Native(c, d.variants)
+    elif not runner:
+        runner = (
+            Fixture()
+            if c.provider == "fixture"
+            else Provider(c.provider, d.variants, subscription=c.auth == "subscription")
+        )
     if only and design.adapter != runner.version:
         raise ValueError("adapter changed, plan a new experiment for this upgrade")
     d = d.model_copy(update={"adapter": runner.version})
-    tune = list(schedule(d, "tune", [v.name for v in vs]))
+    explore = c.experiment == "explore"
+    tune = list(schedule(d, "all" if explore else "tune", [v.name for v in vs]))
     if only:
         tune = [(t, only[1], 1) for t in d.tasks if t.id == only[0]]
         d.variant(only[1])
@@ -329,6 +350,10 @@ def run(
                 tokens = observed(rows, state.partial, c.provider)
                 if c.max_tokens and (tokens is None or tokens >= c.max_tokens):
                     return "tokens"
+                if progress:
+                    progress(
+                        f"{i + 1}/{start + len(order)} · {t.id} · {name} · repeat {r} · {len(order) + start - i - 1} remaining in phase"
+                    )
                 a = attempt(
                     d, t, name, r, snapshot(root, t), materials[name], runner, state, journal, cap
                 )
@@ -341,9 +366,18 @@ def run(
                     return "tokens" if c.max_tokens else "attempts"
             return None
 
+        if explore:
+            consume(
+                [
+                    t.model_copy(update={"split": "test"})
+                    for t in d.tasks
+                    if not only or t.id == only[0]
+                ],
+                state.run_id,
+            )
         stopped = phase(tune, 0)
         lock = None
-        if not only and len(rows) >= len(tune):
+        if not explore and not only and len(rows) >= len(tune):
             lock, _ = select(d, rows[: len(tune)])
             if state.lock and state.lock != lock:
                 raise ValueError("journal selection mismatch")

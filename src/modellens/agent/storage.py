@@ -73,7 +73,9 @@ def compare(before: Evidence, after: Evidence, profile: str) -> dict[str, object
 
     a, b = before.design, after.design
     if (
-        a.tasks != b.tasks
+        (a.config.mode, a.config.auth, a.config.experiment, a.config.prices)
+        != (b.config.mode, b.config.auth, b.config.experiment, b.config.prices)
+        or a.tasks != b.tasks
         or (
             a.backend,
             a.runtime,
@@ -111,14 +113,18 @@ def compare(before: Evidence, after: Evidence, profile: str) -> dict[str, object
     pair = a.model_copy(update={"variants": [left, right]})
     rows = [
         by_pair[t.id, n, r]
-        for t, n, r in schedule(pair, "test", ["before", "after"])
+        for t, n, r in schedule(
+            pair, "all" if a.config.experiment == "explore" else "test", ["before", "after"]
+        )
         if (t.id, n, r) in by_pair
     ]
     return {
         "exploratory": True,
         "before": left.model,
         "after": right.model,
-        "paired": phase_scores(pair, "test", ["before", "after"], rows)["after"].model_dump(),
+        "paired": phase_scores(
+            pair, "all" if a.config.experiment == "explore" else "test", ["before", "after"], rows
+        )["after"].model_dump(),
     }
 
 

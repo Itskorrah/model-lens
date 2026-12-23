@@ -17,7 +17,7 @@ Scores = dict[str, Assessment]
 
 
 class Decision(Record):
-    verdict: Literal["Recommend", "Keep current", "Insufficient evidence", "Invalid"]
+    verdict: Literal["Exploratory", "Recommend", "Keep current", "Insufficient evidence", "Invalid"]
     reason: str
     tune: Scores
     test: Scores
@@ -27,8 +27,10 @@ class Decision(Record):
         return 2 if self.verdict == "Invalid" else int(self.verdict != "Recommend")
 
 
-def schedule(design: Design, phase: Phase, names: list[str]) -> Iterator[tuple[Task, str, int]]:
-    for i, t in enumerate(t for t in design.tasks if t.split == phase):
+def schedule(
+    design: Design, phase: Phase | Literal["all"], names: list[str]
+) -> Iterator[tuple[Task, str, int]]:
+    for i, t in enumerate(t for t in design.tasks if phase == "all" or t.split == phase):
         for r in range(1, design.config.repeats + 1):
             offset = (design.config.seed + i + r) % len(names)
             for name in names[offset:] + names[:offset]:
@@ -49,7 +51,9 @@ def validate_attempt(d: Design, t: Task, name: str, r: int, a: Attempt) -> None:
             raise ValueError("changed discovery count")
 
 
-def phase_scores(d: Design, phase: Phase, names: list[str], rows: list[Attempt]) -> Scores:
+def phase_scores(
+    d: Design, phase: Phase | Literal["all"], names: list[str], rows: list[Attempt]
+) -> Scores:
     for (task, name, r), a in zip(schedule(d, phase, names), rows, strict=True):
         validate_attempt(d, task, name, r, a)
     suite = Suite(
@@ -58,7 +62,7 @@ def phase_scores(d: Design, phase: Phase, names: list[str], rows: list[Attempt])
         limits=d.config.limits,
         repeats=d.config.repeats,
         checks=[],
-        objective=d.config.objective,
+        objective="quality",
     )
     cases = {
         t.id: Case(
@@ -69,7 +73,7 @@ def phase_scores(d: Design, phase: Phase, names: list[str], rows: list[Attempt])
             checks=[Check(kind="exact", title="Independent grading", critical=t.critical)],
         )
         for t in d.tasks
-        if t.split == phase
+        if phase == "all" or t.split == phase
     }
     trials: dict[str, list[Trial]] = {n: [] for n in names}
     for a in rows:
@@ -105,14 +109,55 @@ def phase_scores(d: Design, phase: Phase, names: list[str], rows: list[Attempt])
     )
     validate_run(run)
     data = matrix(run, "test")
-    return {n: assess(suite, outcomes, data[names[0]]) for n, outcomes in data.items()}
+    scores = {n: assess(suite, outcomes, data[names[0]]) for n, outcomes in data.items()}
+    if d.config.objective == "estimated_usd" or d.config.experiment == "explore":
+        for n, score in scores.items():
+            estimates = [estimate(d, a) for a in rows if a.profile == n]
+            score.metrics.resources["estimated_usd"] = (
+                None
+                if None in estimates
+                else sum(v for v in estimates if v is not None) / len(estimates)
+            )
+    return scores
+
+
+def estimate(d: Design, a: Attempt) -> float | None:
+    model = d.variant(a.profile).model
+    price = next((p for p in d.config.prices if p.model == model), None)
+    if not price:
+        return a.total("estimate")
+    cost = 0.0
+    for c in a.calls:
+        if (
+            c.input is None
+            or c.output is None
+            or c.cached is None
+            or c.cached > c.input
+            or d.config.provider == "claude"
+            or (c.model and c.model != model)
+        ):
+            return None
+        cost += (
+            (c.input - c.cached) * price.input + c.cached * price.cached + c.output * price.output
+        ) / 1e6
+    return cost
 
 
 def gain(d: Design, scores: Scores, name: str) -> float | None:
     if d.config.objective == "quality":
         return scores[name].paired.delta
-    before = scores["current"].metrics.resources["cost_usd"]
-    after = scores[name].metrics.resources["cost_usd"]
+    obj = d.config.objective
+    if obj == "balanced":
+        changes = []
+        for k in ("tokens", "latency_ms"):
+            x = scores["current"].metrics.resources[k]
+            y = scores[name].metrics.resources[k]
+            if not x or y is None:
+                return None
+            changes.append((x - y) / x)
+        return scores[name].paired.delta + sum(changes) * 0.05
+    before = scores["current"].metrics.resources[obj]
+    after = scores[name].metrics.resources[obj]
     return None if before is None or after is None else before - after
 
 
@@ -122,7 +167,11 @@ def rejection(d: Design, scores: Scores, name: str) -> str:
         return "Failed limits — " + ", ".join(failed)
     delta = gain(d, scores, name)
     if delta is None:
-        return "Missing measured cost"
+        return (
+            "Missing measured cost"
+            if d.config.objective == "cost_usd"
+            else f"Missing {d.config.objective} observations"
+        )
     if delta <= 0 or delta < d.config.min_gain:
         return "No meaningful improvement"
     return ""
@@ -165,7 +214,9 @@ def analyse(e: Evidence) -> Decision:
     test: Scores = {}
 
     def decision(
-        verdict: Literal["Recommend", "Keep current", "Insufficient evidence", "Invalid"],
+        verdict: Literal[
+            "Exploratory", "Recommend", "Keep current", "Insufficient evidence", "Invalid"
+        ],
         reason: str,
     ) -> Decision:
         return Decision(verdict=verdict, reason=reason, tune=tune, test=test)
@@ -191,6 +242,25 @@ def analyse(e: Evidence) -> Decision:
             "Single diagnostic rerun. This cannot confirm a change.",
         )
     names = [v.name for v in d.variants]
+    if d.config.experiment == "explore":
+        if e.lock:
+            raise ValueError("exploration cannot have a selection lock")
+        if e.stopped:
+            order = list(schedule(d, "all", names))
+            for i, row in enumerate(e.attempts):
+                if i >= len(order):
+                    raise ValueError("foreign attempts")
+                validate_attempt(d, *order[i], row)
+            return decision("Invalid", "Incomplete exploratory benchmark.")
+        test = phase_scores(d, "all", names, e.attempts)
+        if any(a.invalid for a in e.attempts):
+            return decision(
+                "Invalid", "Resolve provider, edit or grading failures before comparing."
+            )
+        return decision(
+            "Exploratory",
+            "Confirm one change on fresh families before adoption.",
+        )
     order = list(schedule(d, "tune", names))
     if not order:
         raise ValueError("include tuning tasks")
@@ -250,6 +320,16 @@ def analyse(e: Evidence) -> Decision:
         return decision(
             "Insufficient evidence",
             "More independent cases, precision or complete measurements needed.",
+        )
+    if (
+        e.version >= 2
+        and d.config.provider not in ("fixture", "replay")
+        and d.config.objective != "quality"
+        and score.paired.interval[0] < -d.config.limits.max_drop
+    ):
+        return decision(
+            "Insufficient evidence",
+            "Collect more independent families until the paired lower bound rules out the declared quality loss.",
         )
     why = rejection(d, test, name)
     if why:

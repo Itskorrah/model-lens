@@ -171,3 +171,62 @@ def replay(positive: bool = False, only: tuple[str, str] | None = None) -> Evide
             for row in schedule(d, "test", ["current", lock.name]):
                 capture(*row)
     return Evidence(design=d, attempts=rows, lock=lock, cap=28, created="Parcel Desk replay v1")
+
+
+def benchmark_demo(only: tuple[str, str] | None = None) -> Evidence:
+    """Counterfactual scripted editor. No claims about real model effort."""
+    from .contract import Event
+
+    baseline = replay()
+    cfg = Config(
+        version=1,
+        provider="replay",
+        guidance=baseline.design.config.guidance,
+        experiment="explore",
+        effort="high",
+        model="parcel-simulation",
+        objective="tokens",
+        profiles=[Profile(name="xhigh", effort="xhigh"), Profile(name="max", effort="max")],
+    )
+    vs, _ = variants(cfg, {"AGENTS.md": GUIDE})
+    design = baseline.design.model_copy(
+        update={"config": cfg, "variants": vs, "diagnostic": bool(only)}
+    )
+    rows = []
+    for t, name, _r in schedule(design, "all", [v.name for v in vs]):
+        if only and (t.id, name) != only:
+            continue
+        depth = ["current", "xhigh", "max"].index(name)
+        source = "concise" if depth == 0 and t.critical else "current"
+        row = next(a for a in baseline.attempts if a.task == t.id and a.profile == source)
+        steps = [
+            Event(kind="explore", program="ls", ok=True, ms=40),
+            Event(kind="read", program="cat", paths=["parcel.py"], ok=True, ms=70),
+            Event(kind="write", program="sed", paths=["parcel.py"], ok=True, ms=105),
+        ]
+        steps.extend(
+            Event(kind="test", program="python", ok=True, ms=400) for _ in range(depth + 1)
+        )
+        units = 1000 + len(t.description) * 5
+        call = Usage(
+            input=units + depth * 300,
+            cached=250,
+            output=200 + depth * 150,
+            reasoning=65 + depth * 80,
+            events=steps,
+            actions=["tool"] * len(steps),
+        )
+        rows.append(
+            row.model_copy(
+                update={
+                    "profile": name,
+                    "variant": design.variant(name).identity,
+                    "calls": [call],
+                    "ms": float(units * 5 + depth * 3200),
+                    "request": digest([t.id, depth]),
+                }
+            )
+        )
+    return Evidence(
+        design=design, attempts=rows, lock=None, cap=36, created="Parcel Desk effort simulation v1"
+    )

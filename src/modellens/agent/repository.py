@@ -139,6 +139,17 @@ def inspect(root: Path, local: list[str]) -> dict[str, Any]:
             key = " ".join(line.lower().split())
             if len(key) < 6:
                 continue
+            for pattern, label in (
+                (r"always|mandatory|every time", "mandatory overhead"),
+                (r"ask .*before|wait for|never proceed", "autonomy restriction"),
+                (r"research|web search|browse", "research requirement"),
+                (r"workaround|legacy|older model|gpt-", "possible model workaround"),
+                (r"never|do not|only use", "restrictive scope"),
+            ):
+                if re.search(pattern, key):
+                    issues.append(
+                        f"Hypothesis at {loc} — {label}. Check intent before experimenting."
+                    )
             if key in seen:
                 issues.append(f"duplicate {seen[key]} and {loc}")
             opposite = re.sub(
