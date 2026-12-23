@@ -8,6 +8,10 @@ inputs:
   config:
     description: Path to the TOML experiment relative to the checked-out workspace.
     required: true
+  agent-replay:
+    description: Treat config as a saved Agent Experiments bundle. Never invoke agents or tests.
+    default: 'false'
+    required: false
   target:
     description: System to gate. Defaults to the selected policy or only alternative.
     default: ''
@@ -29,6 +33,7 @@ runs:
     - id: gate
       shell: bash
       env:
+        LENS_AGENT: ${{ inputs.agent-replay }}
         LENS_CONFIG: ${{ inputs.config }}
         LENS_TARGET: ${{ inputs.target }}
       run: |
@@ -51,7 +56,11 @@ runs:
         args=()
         if [[ -n "$LENS_TARGET" ]]; then args+=("--target=$LENS_TARGET"); fi
         result=0
-        "$lens" run --ci --out "$bundle" "${args[@]}" -- "$GITHUB_WORKSPACE/$LENS_CONFIG" || result=$?
+        if [[ "$LENS_AGENT" == true ]]; then
+          "$lens" agent replay --ci --out "$bundle" -- "$GITHUB_WORKSPACE/$LENS_CONFIG" || result=$?
+        else
+          "$lens" run --ci --out "$bundle" "${args[@]}" -- "$GITHUB_WORKSPACE/$LENS_CONFIG" || result=$?
+        fi
         if (( result == 0 || result == 1 )) && [[ -f "$bundle/SHA256SUMS" ]]; then
           "$lens" share "$bundle" >> "$GITHUB_STEP_SUMMARY"
           if (( result == 0 )); then
