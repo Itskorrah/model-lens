@@ -14,12 +14,15 @@ def comparison(e: Evidence, d: Decision) -> dict[str, Any]:
         return {}
     results: dict[str, dict[str, Any]] = {}
     outcomes = {}
+    task_ids = {
+        t.id for t in e.design.tasks if e.design.config.experiment == "explore" or t.split == "test"
+    }
     for name, s in d.test.items():
         m = s.metrics
         r = m.resources
-        rows = [a for a in e.attempts if a.profile == name]
+        rows = [a for a in e.attempts if a.profile == name and a.task in task_ids]
         outcomes[name] = {
-            t.id: all(a.passed for a in rows if a.task == t.id) for t in e.design.tasks
+            task: all(a.passed for a in rows if a.task == task) for task in sorted(task_ids)
         }
         results[name] = {
             "passed": m.passed,

@@ -577,3 +577,22 @@ def test_evidence_rejects_downgrade_and_contradictory_telemetry():
     e.attempts[0].calls[0] = call.model_copy(update={"events": None})
     with pytest.raises(ValueError, match="terminal"):
         analyse(e)
+
+
+def test_confirmation_comparison_uses_only_held_out_observations():
+    e = replay()
+    d = analyse(e)
+    result = comparison(e, d)
+    paired = result["paired"]["current"]["concise"]
+    assert paired["losses"] == 1
+    assert paired["delta"] == d.test["concise"].paired.delta == -0.125
+    assert paired["interval"] == d.test["concise"].paired.interval
+    assert set(result["outcomes"]["current"]) == {t.id for t in e.design.tasks if t.split == "test"}
+    assert result["results"]["current"]["cases"] == 8
+    assert result["results"]["current"]["grading"] == 30
+    # Even extreme timing on tuning tasks cannot contaminate held-out resources.
+    tune = {t.id for t in e.design.tasks if t.split == "tune"}
+    for a in e.attempts:
+        if a.task in tune:
+            a.checks[0] = a.checks[0].model_copy(update={"ms": 99999})
+    assert comparison(e, d) == result
