@@ -19,7 +19,7 @@ from ..serde import digest, parse_json
 from .contract import SECRET, Attempt, Design, Evidence, Files, Lock, Task, Usage, paths, safe
 from .decision import Decision, schedule, select, validate_attempt
 from .grading import calibrated, grade, runtime, write_files
-from .guidance import difference, sha, variants
+from .guidance import difference, inventory, sha, variants
 from .repository import Snapshot, instructions, snapshot
 from .runners import Fixture, Provider, Reply, Request, Runner
 from .storage import atomic, read, save
@@ -180,6 +180,8 @@ def attempt(
             calls=state.partial.copy(),
             status=status,
             diff=diff[:24000] if d.private else "",
+            truncated=d.private and len(diff) > 24000,
+            changes=inventory(s.source, after) if after is not None else {},
             lines=sum(
                 line.startswith(("+", "-")) and not line.startswith(("+++", "---"))
                 for line in diff.splitlines()
@@ -348,7 +350,11 @@ def run(
             state = state.model_copy(update={"lock": lock})
             atomic(journal, state)
             if lock.name and not stopped:
-                reused = consume(d.tasks, state.run_id)
+                tokens = observed(rows, [], c.provider)
+                available = sum(len(a.calls) for a in rows) < cap and (
+                    c.max_tokens is None or (tokens is not None and tokens < c.max_tokens)
+                )
+                reused = available and consume(d.tasks, state.run_id)
                 d = d.model_copy(update={"reused": reused})
                 stopped = phase(list(schedule(d, "test", ["current", lock.name])), len(tune))
         evidence = Evidence(

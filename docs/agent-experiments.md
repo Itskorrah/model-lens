@@ -74,7 +74,7 @@ name = "less-effort"
 effort = "low"
 ```
 
-Each overlay starts at `current`. Lines are one-based against that exact guidance revision, independent of older code snapshots. The [fixture guide](../src/modellens/agent/demo.py) has a duplicate on line 3 and explicit optional prose on line 4. A single eligible sentence or a list of eligible lines can be removed. Replacement requires one `Optional: ` line. A narrow grammar recognises short English preferences such as `Prefer short explanations for small changes.` It skips command syntax, safety terms, tests, scoped conditions and ambiguous formatting. Review even apparently harmless edits. No safe suggestions means supply a different effort or model, or deliberately mark an optional preference in a new guidance commit.
+Each overlay starts at `current`. Lines are one-based against that exact guidance revision, independent of older code snapshots. The [fixture guide](../src/modellens/agent/demo.py) has a duplicate on line 3 and explicit optional prose on line 4. A single eligible sentence or a list of eligible lines can be removed. Replacement requires one `Optional: ` line and must reuse its words or a small set of neutral writing terms. A narrow grammar recognises short English preferences such as `Prefer short explanations for small changes.` It skips command syntax, safety terms, tests, scoped conditions and ambiguous formatting. Review even apparently harmless edits. No safe suggestions means supply a different effort or model, or deliberately mark an optional preference in a new guidance commit.
 
 To isolate one skill, use `omit_skill = ".agents/skills/example/SKILL.md"` alone in a named profile. Its author must have included `<!-- model-lens: optional-skill -->` on its own line. The runner withholds that text without deleting anything. To hold guidance fixed across model versions, put `model` in the top level and a different `model` in a profile. Supported effort values are `low`, `medium` and `high`, subject to the CLI and model. A change of both model and effort is flagged. Identical variants are rejected. At most seven alternatives can compete.
 
@@ -103,7 +103,7 @@ After interruption repeat the identical command with `--resume` and the same des
 
 ### Inspect, export and reverse
 
-Open `report.html` via `file://`. Filter regressions and compare attempts. `--private` retains bounded code diffs. The report always contains task and guidance text. For the fixture use a task and profile actually present in the run. A diagnostic rerun cannot promote a configuration.
+Open `report.html` via `file://`. Filter regressions and compare attempts. `--private` retains bounded code diffs. The report always contains task and guidance text, changed paths and content hashes. Large private diffs are truncated at 24,000 characters. For the fixture use a task and profile actually present in the run. A diagnostic rerun cannot promote a configuration.
 
 ```sh
 model-lens agent rerun lens-runs/trial --task tune --profile concise --allow-exec --allow-live --max-attempts 1 --private -o lens-runs/recheck
@@ -114,7 +114,7 @@ git apply --reverse --check proposed.patch
 git apply --reverse proposed.patch
 ```
 
-Apply only after human review, ideally on a clean branch. Export reconstructs the patch against the original SHA-256 hashes. It refuses stale files and settings-only changes. Repeat export before applying if files might have changed. Git context matching alone does not enforce the hashes. A blocked patch requires `--experimental concise` and carries an experimental label. The benchmark never applies a proposal to the repository.
+Apply only after human review, ideally on a clean branch. Export reconstructs the patch against the original SHA-256 hashes. It refuses stale files and settings-only changes. When a profile combines instructions and runner settings, only an experimental text patch can be exported. Confirm the isolated text change separately before recommending it. Repeat export before applying if files might have changed. Git context matching alone does not enforce the hashes. A blocked patch requires `--experimental concise` and carries an experimental label. The benchmark never applies a proposal to the repository.
 
 Optional **live** rewrite, using an existing matching, single optional-line profile, takes one invocation. `model-lens agent rewrite .model-lens/experiment.toml lens-runs/trial --profile optional-2 --allow-live` sends only the marked line and tuning rates. Review the resulting suggestion, then start a new experiment with fresh confirmation families. It never modifies the guidance or the configuration.
 

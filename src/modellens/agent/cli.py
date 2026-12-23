@@ -194,6 +194,10 @@ def dispatch(a: argparse.Namespace) -> int:
     if cmd in {"plan", "calibrate", "run"}:
         design, _ = load(a.config, a.repo, "trusted" if a.trusted_local else "docker")
         if cmd == "plan":
+            from .repository import snapshot
+
+            for task in design.tasks:
+                snapshot(a.repo, task)
             return emit(plan(design))
         if cmd == "calibrate":
             if not a.allow_exec:
@@ -249,7 +253,7 @@ def saved(a: argparse.Namespace) -> int:
 
     e, d = verify(a.bundle)
     if a.command == "share":
-        _emit(summary(d), a.out)
+        _emit(summary(e, d), a.out)
         return 0
     if a.command == "gate" and a.target:
         raise ValueError("agent gate follows the locked decision only")

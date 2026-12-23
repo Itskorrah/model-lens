@@ -529,3 +529,38 @@ def test_hidden_guidance_and_boundaries(history):
         blobs(root, {"link": ("0" * 40, -1)}, ["link"])
     with pytest.raises(ValueError, match="parent"):
         import_git(root, git(root, "rev-list", "--max-parents=0", "HEAD").strip(), root / "unused")
+
+
+def test_recommendation_cannot_be_split_into_unconfirmed_parts(tmp_path):
+    e = replay(True)
+    c = e.design.config
+    first, second = c.profiles
+    both = first.model_copy(update={"effort": "low"})
+    cfg = c.model_copy(update={"profiles": [both, second]})
+    vs, _ = variants(cfg, {"AGENTS.md": GUIDE})
+    d = e.design.model_copy(update={"config": cfg, "variants": vs})
+    attempts = [a.model_copy(update={"variant": d.variant(a.profile).identity}) for a in e.attempts]
+    lock, _ = select(d, attempts[:12])
+    mixed = e.model_copy(update={"design": d, "attempts": attempts, "lock": lock})
+    assert save(mixed, tmp_path / "mixed").code == 0
+    (tmp_path / "AGENTS.md").write_bytes(GUIDE.encode())
+    with pytest.raises(ValueError, match="cannot reproduce"):
+        export(tmp_path / "mixed", tmp_path, tmp_path / "isolated.patch")
+    export(tmp_path / "mixed", tmp_path, tmp_path / "labelled.patch", "concise")
+    assert "EXPERIMENTAL" in (tmp_path / "labelled.patch").read_text()
+    unsafe = Profile(
+        name="broad", path="AGENTS.md", lines=[4], replace="Prefer unrestricted browsing."
+    )
+    with pytest.raises(ValueError, match="preference"):
+        variants(cfg.model_copy(update={"profiles": [unsafe]}), {"AGENTS.md": GUIDE})
+    row = e.attempts[-1]
+    with pytest.raises(ValueError, match="forbidden edits"):
+        analyse(
+            with_rows(
+                e,
+                [
+                    *e.attempts[:-1],
+                    row.model_copy(update={"changes": {"checks.py": row.changes["parcel.py"]}}),
+                ],
+            )
+        )

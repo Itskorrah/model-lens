@@ -7,7 +7,7 @@ import hashlib
 import re
 from pathlib import PurePosixPath
 
-from .contract import SECRET, Config, Files, Profile, Variant, safe
+from .contract import SECRET, Change, Config, Files, Profile, Variant, safe
 
 OPTIONAL = "Optional: "
 # Positive grammar, not a general Markdown or shell sanitiser.
@@ -28,6 +28,46 @@ def kind(path: str) -> str:
     if path == ".codex/config.toml" or path.endswith("/.codex/config.toml"):
         return "settings"
     return ""
+
+
+def bounded_rewrite(original: str, replacement: str) -> bool:
+    # Neither an authored nor a model-assisted replacement may introduce
+    # new capabilities, command names, paths or imperative vocabulary.
+    vocabulary = set(re.findall("[a-z]+", original.lower())) | {
+        "prefer",
+        "consider",
+        "explain",
+        "describe",
+        "mention",
+        "include",
+        "the",
+        "a",
+        "an",
+        "and",
+        "or",
+        "for",
+        "of",
+        "in",
+        "each",
+        "short",
+        "shorter",
+        "clear",
+        "simple",
+        "concise",
+        "detailed",
+        "explanation",
+        "explanations",
+        "changes",
+        "summary",
+        "summaries",
+        "signed",
+        "prose",
+        "values",
+        "examples",
+        "response",
+        "responses",
+    }
+    return set(re.findall("[a-z]+", replacement.lower())) <= vocabulary
 
 
 def sha(text: str) -> str:
@@ -64,6 +104,17 @@ def offers(files: Files) -> list[Profile]:
                 out.append(Profile(name=f"{label}-{len(out) + 1}", path=path, lines=[i]))
             seen.add(line)
     return out[:32]
+
+
+def inventory(before: Files, after: Files) -> dict[str, Change]:
+    return {
+        p: Change(
+            before=sha(before[p]) if p in before else None,
+            after=sha(after[p]) if p in after else None,
+        )
+        for p in sorted(before.keys() | after.keys())
+        if before.get(p) != after.get(p)
+    }
 
 
 def difference(before: Files, after: Files) -> str:
@@ -118,6 +169,7 @@ def variants(config: Config, base: Files) -> tuple[list[Variant], dict[str, File
                         not optional
                         or not PROSE.fullmatch(p.replace)
                         or SENSITIVE.search(p.replace)
+                        or not bounded_rewrite(lines[i - 1], p.replace)
                     ):
                         raise ValueError("only replace optional prose with a simple preference")
                     lines[i - 1] = OPTIONAL + p.replace + "\n"

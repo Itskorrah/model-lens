@@ -240,6 +240,17 @@ class Result(Record):
     ms: Amount
 
 
+class Change(Record):
+    before: Revision | None
+    after: Revision | None
+
+    @model_validator(mode="after")
+    def different(self) -> Self:
+        if self.before == self.after:
+            raise ValueError("unchanged file in edit inventory")
+        return self
+
+
 class Attempt(Record):
     task: Name
     profile: Name
@@ -252,6 +263,8 @@ class Attempt(Record):
     checks: list[Result] = Field(default_factory=list, max_length=2)
     ms: Amount
     lines: Count = 0
+    changes: dict[str, Change] = Field(default_factory=dict, max_length=100)
+    truncated: bool = False
     diff: str = Field(default="", max_length=24000)
     request: Revision
 

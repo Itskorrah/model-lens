@@ -6,7 +6,7 @@ from ..models import Limits
 from ..serde import digest
 from .contract import Attempt, Check, Config, Design, Evidence, Profile, Result, Task, Usage
 from .decision import schedule, select
-from .guidance import difference, variants
+from .guidance import difference, inventory, variants
 
 GUIDE = """# Parcel Desk
 Prefer short explanations for small changes.
@@ -149,6 +149,9 @@ def replay(positive: bool = False, only: tuple[str, str] | None = None) -> Evide
                 ms=work * 4,
                 lines=2 + edited.count("\n"),
                 diff=patch,
+                changes=inventory(
+                    {"parcel.py": header + before + "\n"}, {"parcel.py": header + edited + "\n"}
+                ),
                 request=digest([task.description, text, before]),
             )
         )

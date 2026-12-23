@@ -329,6 +329,8 @@ def snapshot(root: Path, t: Task) -> Snapshot:
     new = tree(root, t.fix) if t.fix else old
     if t.fix and t.base not in git(root, "rev-list", "--parents", "-n", "1", t.fix).split()[1:]:
         raise ValueError("base must be a direct parent")
+    if any(p in old and p not in t.files for p in t.edit):
+        raise ValueError("existing editable paths must appear in files")
     source = blobs(root, old, t.files)
     harness = blobs(root, new, t.protected)
     solution = None

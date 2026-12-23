@@ -40,6 +40,10 @@ def validate_attempt(d: Design, t: Task, name: str, r: int, a: Attempt) -> None:
         raise ValueError("attempt order, membership or overlay mismatch")
     if len(a.calls) > d.config.retries + 1 or len(a.checks) != (2 if a.status == "graded" else 0):
         raise ValueError("invalid call or grading coverage")
+    if a.status == "graded" and (not a.changes or not a.changes.keys() <= set(t.edit)):
+        raise ValueError("missing or forbidden edits in graded attempt")
+    if a.diff and not d.private:
+        raise ValueError("unexpected private diff")
     for result, check in zip(a.checks, [t.target, t.regression], strict=False):
         if result.status in ("assertion", "passed") and result.count != check.count:
             raise ValueError("changed discovery count")

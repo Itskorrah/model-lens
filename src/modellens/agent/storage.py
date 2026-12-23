@@ -42,7 +42,7 @@ def save(e: Evidence, out: Path) -> Decision:
     with fresh_directory(out) as folder:
         write_json(folder / "agent.json", e)
         write_json(folder / "decision.json", decision)
-        (folder / "decision.md").write_bytes(summary(decision).encode())
+        (folder / "decision.md").write_bytes(summary(e, decision).encode())
         (folder / "report.html").write_bytes(render(e, decision).encode())
         seal(folder)
     return decision
@@ -61,7 +61,7 @@ def verify(folder: Path) -> tuple[Evidence, Decision]:
     saved = Decision.model_validate(parse_json(read(folder / "decision.json")))
     if (
         not _agree(d.model_dump(), saved.model_dump())
-        or read(folder / "decision.md") != summary(saved)
+        or read(folder / "decision.md") != summary(e, saved)
         or read(folder / "report.html", 64_000_000) != render(e, saved)
     ):
         raise ValueError("decision or report differs from recomputed evidence")
@@ -130,6 +130,11 @@ def export(folder: Path, root: Path, out: Path, experimental: str | None = None)
         raise ValueError("no confirmed recommendation; use --experimental PROFILE for review")
     name = experimental or (e.lock.name if e.lock else None)
     v = e.design.variant(name or "")
+    current = e.design.variants[0]
+    if not experimental and (v.model, v.effort) != (current.model, current.effort):
+        raise ValueError(
+            "a text patch cannot reproduce runner settings. Use --experimental PROFILE or confirm the isolated text change"
+        )
     if not v.patch:
         raise ValueError("settings-only change has no instruction patch")
     root = root.resolve()
