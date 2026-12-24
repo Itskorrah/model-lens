@@ -265,3 +265,35 @@ def test_missed_target_and_control(monkeypatch):
     assert (
         info["status"] == "incomplete" and not patches and info["findings"][0]["error"] == "timeout"
     )
+
+
+def test_nested_assertion_and_branch_generation(repo, tmp_path):
+    (repo / "orders.py").write_text(
+        "def receipt(event):\n    return {'rows': [{'count': event.get('count')}]}\n"
+        "def bonus(n):\n    if n >= 10:\n        return 5\n    return 0\n"
+    )
+    (repo / "test_orders.py").write_text(
+        "from orders import receipt, bonus\n"
+        "def test_sale():\n    result = receipt({'count': 4})\n"
+        "    assert len(result['rows']) == 1\n    assert bonus(12) == 5\n"
+    )
+    out = tmp_path / "generated"
+    assert main(["audit", str(repo), "--deep", "-o", str(out)]) == 0
+    rows = json.loads((out / "audit.json").read_bytes())["findings"]
+    assert {row.get("assertion") for row in rows} == {
+        "assert bonus(10) == 5",
+        "assert result['rows'][0]['count'] == 4",
+    }
+    for row in rows:
+        git(repo, "apply", "--check", str(out / row["patch"]))
+
+
+def test_capture_bounds_and_conditional():
+    observer = probe.Observer([])
+    cycle = []
+    cycle.append(cycle)
+    observer.capture({"result": [{"token": 4, "fee": 2}], "cycle": cycle, "large": 10**12})
+    assert observer.observed[""] == {"result[0]['fee']": 2}
+    data = {"fee.py": b"def fee(n):\n    return 1 if n > 5 else 0\n"}
+    change = plan.changes("fee.py", data["fee.py"], None)[0]
+    assert b"fee(5) == 0" in run.boundary(data, change)[1]

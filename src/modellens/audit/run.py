@@ -10,6 +10,8 @@ import os
 import sys
 import tempfile
 import time
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
@@ -30,9 +32,8 @@ def interpreter(root: Path, python: str | None) -> str:
     return str(local) if local.is_file() else sys.executable
 
 
-def trial(
-    data: dict[str, bytes], python: str, targets: list[str], tests: list[str], timeout: int
-) -> Result:
+@contextmanager
+def workspace(data: dict[str, bytes]) -> Iterator[tuple[Path, Path, dict[str, str]]]:
     with tempfile.TemporaryDirectory(prefix="ml-") as folder:
         dest = Path(folder)
         root = dest / "checkout"
@@ -40,11 +41,19 @@ def trial(
         home.mkdir()
         for path, content in data.items():
             p = root / path
+            if not p.is_relative_to(root) or ".." in Path(path).parts:
+                raise ValueError("Invalid snapshot path")
             p.parent.mkdir(exist_ok=True, parents=True)
             p.write_bytes(content)
+        yield dest, root, environment(home)
+
+
+def trial(
+    data: dict[str, bytes], python: str, targets: list[str], tests: list[str], timeout: int
+) -> Result:
+    with workspace(data) as (dest, root, env):
         spec = dest / "run.json"
         spec.write_text(json.dumps({"files": targets, "tests": tests}), encoding="utf8")
-        env = environment(home)
         env.update(
             PYTEST_DISABLE_PLUGIN_AUTOLOAD="1", GIT_TERMINAL_PROMPT="0", GIT_CONFIG_NOSYSTEM="1"
         )
@@ -125,17 +134,22 @@ def suggestion(
     data: dict[str, bytes], node: str, field: str, before: Result, after: Result
 ) -> tuple[str, bytes, int, str] | None:
     parts = node.split("::")
-    if len(parts) != 2 or "[" in node or not field:
+    if len(parts) != 2 or "[" in node:
         return None
     path, name = parts
     if path not in data or not name.isidentifier():
         return None
     values = before["observed"].get(node, {})
     current = after["observed"].get(node, {})
-    for var, v in sorted(values.items()):
-        if current.get(var) == v or not (
-            var.endswith("." + field) or var.endswith(f"[{field!r}]") or var == field
-        ):
+
+    def exact(var: str) -> bool:
+        return bool(
+            field and (var.endswith("." + field) or var.endswith(f"[{field!r}]") or var == field)
+        )
+
+    for var in sorted(values, key=lambda x: (not exact(x), len(x), x)):
+        v = values[var]
+        if current.get(var) == v or (var not in current and not exact(var)):
             continue
         raw = data[path]
         func = next(
@@ -187,11 +201,42 @@ def boundary(data: dict[str, bytes], c: Change) -> tuple[str, bytes] | None:
         ):
             continue
         body = fn.body
-        if len(body) == 2 and ast.get_docstring(fn):
+        if ast.get_docstring(fn):
             body = body[1:]
-        if len(body) != 1 or not isinstance(body[0], ast.Return):
+        equal = c.original.endswith("=")
+        expected: object = equal
+        selected: ast.expr | None
+        if len(body) == 1 and isinstance(body[0], ast.Return):
+            comp = body[0].value
+            if isinstance(comp, ast.IfExp):
+                selected = comp.body if equal else comp.orelse
+                if not isinstance(selected, ast.Constant) or type(selected.value) not in (
+                    bool,
+                    int,
+                    type(None),
+                ):
+                    continue
+                expected, comp = selected.value, comp.test
+        elif body and isinstance(body[0], ast.If):
+            branch = body[0]
+            fallback = branch.orelse or body[1:]
+            if (branch.orelse and len(body) != 1) or len(branch.body) != 1 or len(fallback) != 1:
+                continue
+            yes, no = branch.body[0], fallback[0]
+            if not isinstance(yes, ast.Return) or not isinstance(no, ast.Return):
+                continue
+            selected = yes.value if equal else no.value
+            if not isinstance(selected, ast.Constant) or type(selected.value) not in (
+                bool,
+                int,
+                type(None),
+            ):
+                continue
+            expected, comp = selected.value, branch.test
+        else:
             continue
-        comp = body[0].value
+        if type(expected) is int and abs(expected) >= 10**9:
+            continue
         if not isinstance(comp, ast.Compare) or comp.lineno != c.line or len(comp.ops) != 1:
             continue
         left, right = comp.left, comp.comparators[0]
@@ -204,14 +249,16 @@ def boundary(data: dict[str, bytes], c: Change) -> tuple[str, bytes] | None:
         ):
             continue
         name = f"test_lens_{fn.name}_boundary.py"
-        source = f"from {'.'.join(module)} import {fn.name}\n\n\ndef {name[:-3]}():\n    assert {fn.name}({right.value}) is {c.original.endswith('=')}\n"
+        op = "==" if type(expected) is int else "is"
+        source = f"from {'.'.join(module)} import {fn.name}\n\n\ndef {name[:-3]}():\n    assert {fn.name}({right.value}) {op} {expected!r}\n"
         return name, source.encode()
     return None
 
 
 def diff(path: str, old: bytes, new: bytes) -> str:
     return "".join(
-        difflib.unified_diff(
+        line if line.endswith("\n") else line + "\n\\ No newline at end of file\n"
+        for line in difflib.unified_diff(
             old.decode().splitlines(True),
             new.decode().splitlines(True),
             fromfile="a/" + path,
@@ -318,7 +365,11 @@ def audit(
             row["caught_by"] = r["failures"]
         elif state == "inconclusive":
             row["error"] = r.get("error", "Changed execution, skip or non-assertion failure")
-        elif patches and not artifacts and (candidate := extra or boundary(data, c)):
+        elif (
+            len(artifacts) < patches
+            and (not extra or not artifacts)
+            and (candidate := extra or boundary(data, c))
+        ):
             path = proposal_path(data, tests, candidate[0])
             if any(path.casefold() == p.casefold() for p in data):
                 row["proposal"] = "A test with this name already exists"
@@ -339,7 +390,7 @@ def audit(
                     and classify(broken, added, key) == "caught"
                 ):
                     node, line = next(iter(broken["failures"].items()))
-                    name = "test-01.patch"
+                    name = f"test-{len(artifacts) + 1:02d}.patch"
                     artifacts[name] = (
                         f"diff --git a/{path} b/{path}\nnew file mode 100644\n"
                         + diff(path, b"", body).replace("--- a/" + path, "--- /dev/null", 1)
@@ -374,8 +425,12 @@ def audit(
                 broken = run(altered | {path: body}, ids)
                 if classify(broken, ids, key) != "caught" or broken["failures"].get(node) != line:
                     continue
+                restored = run(data | {path: body}, ids)
+                patch = diff(path, data[path], body)
+                if classify(restored, ids, key) != "survived" or patch in artifacts.values():
+                    continue
                 name = f"test-{len(artifacts) + 1:02d}.patch"
-                artifacts[name] = diff(path, data[path], body)
+                artifacts[name] = patch
                 row.update(
                     origin="observed",
                     status="gap",
@@ -385,6 +440,7 @@ def audit(
                         "node": node,
                         "line": line,
                         "original_passed": len(passed),
+                        "restored_passed": len(ids),
                         "mutated_failure": line,
                     },
                 )

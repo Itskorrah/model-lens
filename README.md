@@ -2,9 +2,9 @@
 
 **Your AI says it's done. Would your tests catch a regression?**
 
-Model Lens makes small changes to Python code in temporary copies of your Git checkout, runs the tests that reached each line and shows which changes slipped through. When it can propose a test, it checks the test against both versions before exporting a patch.
+Model Lens runs your tests against small, deliberate changes in disposable copies of your Git checkout. When a change slips through, it tries to write a test that catches it. You get a local report and a patch you can review before touching your code.
 
-No model calls, API key, Docker or account required for the verifier. The beta targets Python 3.11+ and pytest. Use it after an agent finishes a task, before you commit or during review.
+No model calls, API key, Docker or account required for the verifier. Install with Python 3.11+. The beta supports Python with pytest and JavaScript or erasable TypeScript with Node’s built-in test runner. Use it after an agent finishes a task, before you commit or during review.
 
 ## Try it in a minute
 
@@ -23,14 +23,16 @@ The example processes a refund. A test checks the original quantity but overlook
 
 ## Check your own work
 
-At the root of a **trusted** Git project with pytest and its dependencies installed, preview the selection, then run it.
+At the root of a **trusted** Git project, preview the selection, then run it.
 
 ```sh
 model-lens audit . --plan
 model-lens audit . --open
 ```
 
-Model Lens uses the project's `.venv` if present, otherwise its own interpreter. Use `--python PATH` to select another environment. Your tests execute with your user permissions. **Temporary copies are not a security sandbox.** Review the tests and avoid live integrations. See [execution boundaries](SECURITY.md#local-verification).
+For **JavaScript and TypeScript**, install Node 24+ and try `model-lens try --engine node --open`. A score of 11 passes both `>= 10` and `> 10`. The generated test checks 10 and catches the difference. Use self-contained `node:test` files. The runner skips `node_modules`, package scripts, transpilation and type checking. For mixed projects select `--engine node` or `--engine python`.
+
+For **Python**, Model Lens uses the project's `.venv` if present, otherwise its own interpreter. Use `--python PATH` to select another environment. Your tests execute with your user permissions. **Temporary copies are not a security sandbox.** Review the tests and avoid live integrations. See [execution boundaries](SECURITY.md#local-verification).
 
 To check one behaviour, name its file or line and its tests. For example, run this from the Model Lens checkout.
 

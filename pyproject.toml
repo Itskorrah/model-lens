@@ -4,14 +4,21 @@ build-backend = "hatchling.build"
 
 [project]
 name = "model-lens-eval"
-version = "2.0.0b1"
-description = "Find Python regressions your tests miss and verify test improvements locally."
+version = "2.0.0b2"
+description = "Find Python, JavaScript and TypeScript regressions your tests miss and verify test improvements locally."
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE", "NOTICE.md"]
 requires-python = ">=3.11"
 authors = [{name = "Model Lens contributors"}]
-dependencies = ["pytest>=8.3,<10", "pydantic>=2.10,<3", "jsonschema>=4.23,<5"]
+dependencies = [
+    "pytest>=8.3,<10",
+    "pydantic>=2.10,<3",
+    "jsonschema>=4.23,<5",
+    "tree-sitter>=0.27,<0.28",
+    "tree-sitter-javascript>=0.25,<0.26",
+    "tree-sitter-typescript>=0.23,<0.24",
+]
 keywords = ["pytest", "mutation-testing", "agents", "regression-testing"]
 classifiers = [
     "Development Status :: 4 - Beta",

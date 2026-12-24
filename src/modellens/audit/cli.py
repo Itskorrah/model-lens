@@ -11,7 +11,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from . import plan
+from . import javascript, node, plan
 from .report import LABELS, TITLES, write
 from .run import audit, interpreter, proposal_path
 
@@ -21,9 +21,22 @@ EXAMPLE = {
 }
 
 
+TYPESCRIPT_EXAMPLE = {
+    "qualify.mts": b"export function qualifies(points: number): boolean { return points >= 10 }\n",
+    "qualify.test.mts": b"""import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { qualifies } from './qualify.mts'
+
+test('above threshold qualifies', () => {
+  assert.equal(qualifies(11), true)
+})
+""",
+}
+
+
 def register(sub: argparse._SubParsersAction[Any]) -> None:
     for cmd, desc in (
-        ("audit", "Challenge a trusted Python checkout with isolated pytest runs"),
+        ("audit", "Check trusted Python, JavaScript or TypeScript tests in disposable copies"),
         ("try", "Run a tiny example with a real test gap"),
     ):
         p = sub.add_parser(
@@ -31,6 +44,8 @@ def register(sub: argparse._SubParsersAction[Any]) -> None:
             help=desc,
             description=desc + ". Trusted code only. Temporary copies are not a security sandbox.",
         )
+        p.add_argument("--node", help="Path to Node 24+ for node:test")
+        p.add_argument("--engine", choices=["node", "python"], help="Select a runner")
         if cmd == "audit":
             p.add_argument("repo", type=Path, nargs="?", default=Path("."))
             scope = p.add_mutually_exclusive_group()
@@ -46,7 +61,7 @@ def register(sub: argparse._SubParsersAction[Any]) -> None:
                 "--test",
                 action="append",
                 metavar="PATH[::TEST]",
-                help="Select a pytest file or node, repeatable",
+                help="Select a Node test file or glob (tests/*.test.mjs), pytest file or pytest node, repeatable",
             )
             p.add_argument(
                 "--plan", action="store_true", help="Inspect selection without running code"
@@ -62,7 +77,13 @@ def register(sub: argparse._SubParsersAction[Any]) -> None:
                 "--deep", action="store_true", help="Use larger time, patch and change budgets"
             )
             p.add_argument("--no-patches", action="store_true", help="Skip patch generation")
-            p.add_argument(
+            proposal = p.add_mutually_exclusive_group()
+            proposal.add_argument(
+                "--append-test",
+                type=Path,
+                help="Verify one new node:test case in the selected file, reusing its helpers",
+            )
+            proposal.add_argument(
                 "--extra-test",
                 type=Path,
                 help="Check a proposed new test file on survivors and export a verified patch",
@@ -82,7 +103,7 @@ def register(sub: argparse._SubParsersAction[Any]) -> None:
     ev.add_argument("--count", type=int, default=6)
     ev.add_argument("--json", action="store_true")
     hist = sub.add_parser(
-        "history", help="List recent Python changes and accompanying tests without executing them"
+        "history", help="List recent code changes and accompanying tests without executing them"
     )
     hist.add_argument("repo", type=Path, nargs="?", default=Path("."))
     hist.add_argument("--count", type=int, default=12)
@@ -152,6 +173,7 @@ def dispatch(a: argparse.Namespace) -> int:
     if out.exists() or out.is_symlink():
         raise ValueError("Choose a new report folder")
     targets: dict[str, set[int] | None]
+    use_node = False
     if a.command == "try":
         data = EXAMPLE
         label, project, targets, selected = (
@@ -161,6 +183,15 @@ def dispatch(a: argparse.Namespace) -> int:
             ["test_orders.py"],
         )
         limit, seconds, timeout, python, patches, extra = 2, 60, 30, sys.executable, 1, None
+        if a.engine == "node":
+            use_node = True
+            python = node.executable(a.node)
+            data = TYPESCRIPT_EXAMPLE
+            project, targets, selected = (
+                "Qualifying score",
+                {"qualify.mts": None},
+                ["qualify.test.mts"],
+            )
     else:
         limit = a.limit if a.limit is not None else (25 if a.deep else 5)
         seconds = a.seconds if a.seconds is not None else (600 if a.deep else 90)
@@ -170,36 +201,98 @@ def dispatch(a: argparse.Namespace) -> int:
         if not 1 <= limit <= 500 or not 1 <= timeout <= 3600 or not 1 <= seconds <= 7200:
             raise ValueError("Use 1-500 changes, 1-3600 seconds per run and 1-7200 seconds total")
         root = a.repo.resolve()
-        python = interpreter(root, a.python)
         data = plan.files(root)
         project = root.name
         label, targets = plan.scope(root, data, a.base, a.focus)
-        selected = plan.tests(data, set(targets), a.test or [])
+        kinds = {"node" if path.endswith(plan.JS) else "python" for path in targets}
+        if not a.engine and len(kinds) > 1:
+            available = {
+                "node" if p.endswith(plan.JS) else "python"
+                for p in data
+                if plan.test_file(p) and (p.endswith(".py") or b"node:test" in data[p])
+            }
+            if len(available) == 1:
+                kinds = available
+        if not a.engine and len(kinds) > 1:
+            raise ValueError(
+                "Mixed project. Use --engine node or --engine python or select a file."
+            )
+        use_node = a.engine == "node" or (not a.engine and "node" in kinds)
+        targets = {p: v for p, v in targets.items() if p.endswith(plan.JS) == use_node}
+        if use_node:
+            python = node.executable(a.node)
+            changed = set()
+            if plan.git(root, "rev-list", "--all", "-1").strip():
+                ref = plan.git(
+                    root,
+                    "rev-parse",
+                    "--verify",
+                    "--end-of-options",
+                    (a.base or "HEAD") + "^{commit}",
+                ).strip()
+                changed = set(
+                    plan.git(
+                        root,
+                        "diff",
+                        "--no-ext-diff",
+                        "--name-only",
+                        "-z",
+                        ref,
+                        "--",
+                        *plan.PATTERNS,
+                    ).split("\0")
+                )
+                changed.update(
+                    plan.git(
+                        root,
+                        "ls-files",
+                        "--others",
+                        "--exclude-standard",
+                        "-z",
+                        "--",
+                        *plan.PATTERNS,
+                    ).split("\0")
+                )
+            selected = javascript.tests(data, set(targets), a.test or [], changed)
+        else:
+            python = interpreter(root, a.python)
+            selected = plan.tests(data, set(targets), a.test or [])
     options = []
     errors = []
     for path, lines in targets.items():
         try:
-            options.extend(plan.changes(path, data[path], lines))
+            options.extend(
+                (javascript.changes if use_node else plan.changes)(path, data[path], lines)
+            )
         except (UnicodeError, SyntaxError) as exc:
             errors.append(f"{path}: {type(exc).__name__}")
     if errors:
-        raise ValueError("Could not read Python source: " + ", ".join(errors))
+        raise ValueError("Could not parse source: " + ", ".join(errors))
     options.sort(key=lambda c: c.priority)
     if not options:
         raise ValueError(
-            "No supported Python expressions here. Try --file path/to/module.py or use history to choose a target."
+            "No supported expressions here. Use --file with a production file or use history to choose a target."
         )
     if not selected:
-        raise ValueError("Could not match pytest files. Choose --test tests/test_example.py")
+        raise ValueError("Could not match tests. Select a test file with --test.")
     if extra and (
         not patches
         or not plan.test_file(extra.name)
         or proposal_path(data, selected, extra.name).casefold() in {p.casefold() for p in data}
-        or not extra.stem.isidentifier()
+        or extra.name.endswith(plan.JS) != use_node
+        or not extra.stem.replace(".", "_").replace("-", "_").isidentifier()
     ):
-        raise ValueError("Use a new test_*.py file with patch generation enabled")
+        raise ValueError("Use a new test_*.py or *.test.js/ts file with patch generation enabled")
+    append = getattr(a, "append_test", None)
+    if append and (
+        not use_node or len(selected) != 1 or not patches or not append.name.endswith(plan.JS)
+    ):
+        raise ValueError(
+            "--append-test requires a JS or TS snippet, one Node test file and patch generation"
+        )
     r: dict[str, Any] = {
         "project": project,
+        "runner": "node:test" if use_node else "pytest",
         "scope": label,
         "created": now.strftime("%d %b %Y %H:%M UTC"),
         "snapshot": plan.fingerprint(data),
@@ -214,7 +307,7 @@ def dispatch(a: argparse.Namespace) -> int:
             print(json.dumps(r))
         else:
             print(label, "·", len(options), "candidates · no execution")
-            print("Python", python, "\nTests", ", ".join(selected))
+            print("Node" if use_node else "Python", python, "\nTests", ", ".join(selected))
             for c in options[:limit]:
                 print(f"{c.file}:{c.line}  {c.reason}")
         return 0
@@ -223,19 +316,36 @@ def dispatch(a: argparse.Namespace) -> int:
             f"{project} · {label}\nRunning {', '.join(selected)} in temporary copies (up to {seconds}s)…",
             flush=True,
         )
-    result, artifacts = audit(
-        data,
-        python,
-        options,
-        selected,
-        limit,
-        timeout,
-        seconds,
-        patches,
+    candidate = (
         (extra.name, extra.read_text(encoding="utf8").rstrip("\n").encode() + b"\n")
         if extra
-        else None,
+        else None
     )
+    if use_node:
+        result, artifacts = node.audit(
+            data,
+            python,
+            options,
+            selected,
+            limit,
+            timeout,
+            seconds,
+            patches,
+            candidate,
+            append.read_text(encoding="utf8").strip().encode() + b"\n" if append else None,
+        )
+    else:
+        result, artifacts = audit(
+            data,
+            python,
+            options,
+            selected,
+            limit,
+            timeout,
+            seconds,
+            patches,
+            candidate,
+        )
     r.update(result)
     r["report"] = str((out / "report.html").absolute())
     write(out, r, artifacts)

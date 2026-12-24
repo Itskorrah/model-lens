@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.0.0b2 · Local beta
+
+- Audit JavaScript and erasable TypeScript with Node 24+ and node:test. Try the built-in TypeScript example with `model-lens try --engine node`.
+- Propose nested assertions and exact threshold tests, including selected conditional returns. Replay observed assertions after restoring the original code.
+- Verify a new Node test against local helpers with `--append-test`. Include the location of catching assertions in the report.
+
 ## 2.0.0b1 · Local beta
 
 - Introduce audit, try, history, optional Codex command evidence and installable Codex and Claude Code skills.

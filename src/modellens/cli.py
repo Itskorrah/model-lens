@@ -39,7 +39,7 @@ def _output(p: argparse.ArgumentParser) -> None:
 def _parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         prog="model-lens",
-        description="Find regressions your Python tests miss. Start with model-lens try or audit . --plan.",
+        description="Find regressions your Python, JavaScript and TypeScript tests miss. Start with model-lens try or audit . --plan.",
     )
     p.add_argument("--version", action="version", version=f"Model Lens {__version__}")
     sub = p.add_subparsers(dest="command", required=True, metavar="COMMAND")
@@ -366,7 +366,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"""Model Lens {__version__}  /  Would your tests catch a regression?
 
   model-lens try --open          See an actual test improvement in a tiny example
-  model-lens audit . --plan      Inspect a Python checkout without executing it
+  model-lens audit . --plan      Inspect a Git checkout without executing it
   model-lens audit . --open      Run trusted tests in temporary copies
   model-lens install-skill       Add $model-lens to Codex
   model-lens --help              See all commands including legacy experiments""")

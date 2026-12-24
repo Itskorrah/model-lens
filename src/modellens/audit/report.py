@@ -61,18 +61,26 @@ def report(r: dict[str, Any], patches: dict[str, str]) -> str:
         if "patch" in row:
             origin = {
                 "supplied": "Proposed test file",
+                "appended": "Proposed test using local helpers",
                 "boundary": "Generated boundary test",
                 "observed": "Assertion based on a test value",
             }.get(row.get("origin", ""), "Test improvement")
             name = row["patch"]
             proof = row["proof"]
-            cards += f'<p>The existing tests missed this change. The new assertion failed on the altered copy at line {proof["line"]}.</p><small>{origin} · Original code with patch · {proof["original_passed"]} passed</small><small>{e(proof["node"])}</small><pre>+ {e(row["assertion"])}</pre><p>Confirm the observed value matches your requirements before applying.</p><a href="{name}" download>Save test patch</a><details><summary>Inspect patch</summary><pre>{e(patches[name])}</pre></details>'
+            replay = (
+                f" · Restored copy · {proof['restored_passed']} passed"
+                if "restored_passed" in proof
+                else ""
+            )
+            cards += f'<p>The existing tests missed this change. The new assertion failed on the altered copy at line {proof["line"]}.</p><small>{origin} · Original code with patch · {proof["original_passed"]} passed{replay}</small><small>{e(proof["node"])}</small><pre>+ {e(row["assertion"])}</pre><p>Confirm the observed value matches your requirements before applying.</p><a href="{name}" download>Save test patch</a><details><summary>Inspect patch</summary><pre>{e(patches[name])}</pre></details>'
         elif state == "survived":
             cards += "<p>The focused tests still passed. Check whether this change matters for a real input. It may be equivalent for these tests.</p>"
             if row.get("proposal"):
                 cards += f"<p>{e(row['proposal'])}</p>"
         elif state == "caught":
             cards += "<p>An assertion failed in the altered copy.</p>"
+            for test, line in row.get("caught_by", {}).items():
+                cards += f"<small>{e(test)} · line {e(line)}</small>"
         else:
             cards += f"<p>{e(row['error'])}</p>"
         cards += (
@@ -87,7 +95,7 @@ def report(r: dict[str, Any], patches: dict[str, str]) -> str:
 <section class="stats">{"".join(f"<div><strong>{v}</strong>{k}</div>" for v, k in counts)}</section>
 <p>{e(r.get("error", "Each trial changes one expression in a fresh copy. Results cover only the indicated tests and changes."))}</p>
 <h2>Evidence</h2>{cards}
-<aside><b>Scope and limits</b><p>{r["candidates"]} candidates · {r.get("unreached", "Unknown")} unreached · {len(r.get("skipped", []))} skipped or expected failures · {r.get("runs", 0)} pytest runs</p>
+<aside><b>Scope and limits</b><p>{r["candidates"]} candidates · {r.get("unreached", "Unknown")} unreached · {len(r.get("skipped", []))} skipped or expected failures · {r.get("runs", 0)} {e(r.get("runner", "pytest"))} runs</p>
 <p>{e("Time budget reached. " if r.get("budget_exhausted") else "")}A surviving change is a prompt for review. A caught change does not establish overall correctness.</p>
 <details open><summary>Test selection and exclusions</summary><pre>{e(chr(10).join(r["tests"] + r.get("failed", []) + r.get("skipped", [])))}</pre>
 <p>First unreached locations</p><pre>{e(chr(10).join(r.get("unreached_examples", [])) or "—")}</pre></details></aside>

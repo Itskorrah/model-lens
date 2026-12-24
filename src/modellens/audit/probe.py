@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import sys
+from itertools import islice
 from pathlib import Path
 from types import FrameType
 from typing import Any
@@ -43,34 +45,56 @@ class Observer:
         return self.trace
 
     def capture(self, variables: dict[str, Any]) -> None:
-        numbers = {}
-        for name, obj in variables.items():
-            if not name.isidentifier() or name.startswith("_") or name == "self":
-                continue
-            if type(obj) in (int, bool):
-                numbers[name] = obj
-            elif type(obj) is dict:
-                for k, v in obj.items():
-                    if isinstance(k, str) and k.isidentifier() and type(v) in (int, bool):
-                        numbers[f"{name}[{k!r}]"] = v
-            elif not isinstance(obj, type) and any(
-                "__dict__" in vars(t) for t in type(obj).__mro__
-            ):
-                attrs = next(
-                    vars(t)["__dict__"] for t in type(obj).__mro__ if "__dict__" in vars(t)
+        numbers: dict[str, int | bool] = {}
+        remaining = 250
+
+        def visit(name: str, obj: Any, depth: int) -> None:
+            nonlocal remaining
+            remaining -= 1
+            if (
+                depth > 5
+                or len(name) > 90
+                or re.search(
+                    r"token|secret|passw|key|nonce|email|pin|phone|credential|timestamp|session",
+                    name,
+                    re.I,
                 )
-                if type(attrs).__name__ == "getset_descriptor":
-                    for k, v in attrs.__get__(obj, type(obj)).items():
-                        if (
-                            isinstance(k, str)
-                            and k.isidentifier()
-                            and not k.startswith("_")
-                            and type(v) in (int, bool)
-                        ):
-                            numbers[f"{name}.{k}"] = v
-        self.observed[self.current] = {
-            k: v for k, v in numbers.items() if abs(v) < 10**10 and len(k) < 90
-        }
+            ):
+                return
+            if type(obj) in (int, bool):
+                if abs(obj) < 10**9:
+                    numbers[name] = obj
+                return
+            if type(obj) in (list, tuple):
+                for i, entry in enumerate(obj[:4]):
+                    if remaining <= 0:
+                        break
+                    visit(f"{name}[{i}]", entry, depth + 1)
+                return
+            mapping = type(obj) is dict
+            if mapping:
+                fields = obj
+            elif depth == 0 and not isinstance(obj, type):
+                attrs = next(
+                    (vars(t)["__dict__"] for t in type(obj).__mro__ if "__dict__" in vars(t)), None
+                )
+                if attrs is None or type(attrs).__name__ != "getset_descriptor":
+                    return
+                fields = attrs.__get__(obj, type(obj))
+            else:
+                return
+            for k, v in islice(fields.items(), 40):
+                if remaining <= 0:
+                    break
+                if type(k) is str and k.isidentifier() and not k.startswith("_"):
+                    visit(name + (f"[{k!r}]" if mapping else f".{k}"), v, depth + 1)
+
+        for key, value in variables.items():
+            if remaining <= 0:
+                break
+            if key.isidentifier() and not key.startswith("_") and key != "self":
+                visit(key, value, 0)
+        self.observed[self.current] = numbers
 
     @pytest.hookimpl(hookwrapper=True)
     def pytest_runtest_protocol(self, item: Any, nextitem: Any) -> Any:

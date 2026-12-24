@@ -78,8 +78,19 @@ def fingerprint(data: dict[str, bytes]) -> str:
     return h.hexdigest()
 
 
+JS = (".js", ".cjs", ".mjs", ".ts", ".mts", ".cts")
+PATTERNS = ["*.py", *("*" + suffix for suffix in JS)]
+
+
 def test_file(path: str) -> bool:
     name = Path(path).stem
+    if path.endswith(JS):
+        return (
+            name.endswith((".test", ".spec"))
+            or name == "test"
+            or name.startswith("test-")
+            or ("test" in Path(path).parts[:-1] and not name.startswith("_"))
+        )
     return path.endswith(".py") and (
         name.startswith("test_") or name.endswith("_test") or name == "test"
     )
@@ -87,9 +98,10 @@ def test_file(path: str) -> bool:
 
 def source(path: str) -> bool:
     return (
-        path.endswith(".py")
+        path.endswith((".py", *JS))
+        and not path.endswith((".d.ts", ".d.cts", ".d.mts", ".min.js"))
         and not test_file(path)
-        and not {"test", "tests"} & set(path.lower().split("/"))
+        and not {"test", "tests", "__tests__"} & set(path.lower().split("/"))
         and Path(path).stem not in {"setup", "conftest", "__init__"}
     )
 
@@ -99,7 +111,7 @@ def history(root: Path, count: int) -> list[dict[str, str]]:
         return []
     out = []
     for rev in git(
-        root, "log", "--no-merges", "-n", str(count), "--format=%H", "--", "*.py"
+        root, "log", "--no-merges", "-n", str(count), "--format=%H", "--", *PATTERNS
     ).splitlines():
         names = git(
             root, "diff-tree", "--root", "--no-commit-id", "--name-only", "-r", "-z", rev
@@ -142,9 +154,9 @@ def scope(
         root, "rev-parse", "--verify", "--end-of-options", (base or "HEAD") + "^{commit}"
     ).strip()
     changed = git(
-        root, "diff", "--no-ext-diff", "--no-textconv", "--name-only", "-z", rev, "--", "*.py"
+        root, "diff", "--no-ext-diff", "--no-textconv", "--name-only", "-z", rev, "--", *PATTERNS
     )
-    untracked = git(root, "ls-files", "--others", "--exclude-standard", "-z", "--", "*.py")
+    untracked = git(root, "ls-files", "--others", "--exclude-standard", "-z", "--", *PATTERNS)
     names = set((changed + untracked).split("\0")) - {""}
     if not base and not names:
         recent = history(root, 20)
@@ -152,10 +164,12 @@ def scope(
             change = recent[0]["commit"]
             parents = git(root, "rev-list", "--parents", "-1", change).split()
             if len(parents) == 1:
-                return "Initial Python commit", {p: None for p in data if source(p)}
+                return "Initial Python commit" if all(
+                    p.endswith(".py") for p in data if source(p)
+                ) else "Initial commit", {p: None for p in data if source(p)}
             rev = parents[1]
             names = set(
-                git(root, "diff", "--no-ext-diff", "--name-only", "-z", rev, "--", "*.py").split(
+                git(root, "diff", "--no-ext-diff", "--name-only", "-z", rev, "--", *PATTERNS).split(
                     "\0"
                 )
             )
@@ -283,7 +297,7 @@ def changes(path: str, body: bytes, lines: set[int] | None) -> list[Change]:
 
 
 def tests(data: dict[str, bytes], targets: set[str], requested: list[str]) -> list[str]:
-    available = [p for p in data if test_file(p)]
+    available = [p for p in data if p.endswith(".py") and test_file(p)]
     if requested:
         requested = [
             Path(p.split("::", 1)[0].replace("\\", "/")).as_posix() + p[len(p.split("::", 1)[0]) :]
