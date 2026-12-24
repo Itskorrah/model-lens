@@ -48,7 +48,10 @@ def create(root: Path, image: str | None = None, native: bool = False) -> Path:
         ).strip()
 
     git("init", "-q")
-    (root / "AGENTS.md").write_bytes(GUIDE.encode())
+    # The general replay guide describes returns. This history instead uses
+    # signed stock movements, where outbound backorders have negative units.
+    guide = GUIDE.replace("negative values as returns", "negative values carefully")
+    (root / "AGENTS.md").write_bytes((guide if native else GUIDE).encode())
     (root / "answer.txt").write_bytes(b"never projected\n")
     if native:
         (root / "test_visible.py").write_bytes(
@@ -59,7 +62,10 @@ def create(root: Path, image: str | None = None, native: bool = False) -> Path:
         ("tune", "Keep the sign of inventory adjustments.", "abs(units)", "units", "-3"),
         (
             "test",
-            "Charge double for outbound backorders.",
+            "Negative adjustments are outbound backorders. Double their quantity, "
+            "preserve the sign and leave other adjustments unchanged."
+            if native
+            else "Charge double for outbound backorders.",
             "abs(units) * 2 if units < 0 else units",
             "units * 2 if units < 0 else units",
             "-6",

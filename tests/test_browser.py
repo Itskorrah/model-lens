@@ -207,3 +207,26 @@ def test_benchmark_dashboard(page, tmp_path, width):
     assert "--task returns" in page.locator("#command").input_value()
     page.locator("#method summary").click()
     assert "equivalence" in page.locator("#rules").inner_text()
+
+
+@pytest.mark.parametrize("width", [360, 1440])
+def test_ungraded_attempts_have_no_ranking(page, tmp_path, width):
+    from modellens.agent import benchmark_demo, save
+
+    e = benchmark_demo()
+    row = e.attempts[0]
+    e.attempts[0] = row.model_copy(
+        update={"status": "provider", "checks": [], "changes": {}, "diff": ""}
+    )
+    out = tmp_path / "invalid"
+    save(e, out)
+    page.set_viewport_size({"width": width, "height": 900})
+    page.goto((out / "report.html").as_uri())
+    assert page.locator("h1").inner_text() == "Comparison blocked"
+    assert "Ungraded" in page.locator("#matrix").inner_text()
+    assert "provider" in page.locator("#attempts").inner_text()
+    assert "Pareto" not in page.locator("body").inner_text()
+    assert "Regressions" not in page.locator("body").inner_text()
+    page.locator("#matrix button.pass").first.click()
+    assert "Target" in page.locator("#attempts").inner_text()
+    assert page.locator("body").evaluate("el=>el.scrollWidth<=innerWidth")

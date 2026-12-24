@@ -71,15 +71,18 @@ def describe(command: str, files: list[str], ok: bool, ms: float | None) -> Even
     )
 
 
-def telemetry(output: str, files: list[str]) -> Usage:
+class RejectedActivity(ValueError):
+    """A completed, metered turn whose workspace activity cannot be accepted."""
+
+    def __init__(self, reason: str, usage: Usage, *, policy: bool):
+        super().__init__(reason)
+        self.usage = usage
+        self.policy = policy
+
+
+def activity(rows: list[dict[str, Any]], files: list[str]) -> list[Event]:
     log = []
-    rows = [parse_json(line) for line in output.splitlines() if line.strip()]
-    if (
-        not rows
-        or rows[-1]["type"] != "turn.completed"
-        or sum(r["type"] == "turn.completed" for r in rows) != 1
-    ):
-        raise ValueError("incomplete Codex turn")
+    wrappers: dict[str, str] = {}
     for row in rows:
         if row["type"] not in (
             "thread.started",
@@ -90,18 +93,38 @@ def telemetry(output: str, files: list[str]) -> Usage:
             "item.completed",
         ):
             raise ValueError("failed Codex turn")
-        if row["type"] != "item.completed":
+        if not row["type"].startswith("item."):
             continue
         item = row["item"]
         kind = item["type"]
+        # Codex Code Mode brackets typed MCP events with a generic exec item.
+        # Discovery and dispatch are not additional workspace commands. Never
+        # accept a generic tool as evidence that the isolated terminal ran.
+        if kind == "tool_call":
+            tool = item["tool"]
+            if tool == "tool_search" and row["type"] == "item.completed":
+                continue
+            if tool not in ("exec", "functions.exec") or not isinstance(item.get("id"), str):
+                raise PermissionError("unapproved generic tool")
+            key = item["id"]
+            if row["type"] == "item.started" and key not in wrappers:
+                wrappers[key] = tool
+            elif row["type"] == "item.completed" and wrappers.pop(key, None) == tool:
+                pass
+            else:
+                raise ValueError("unmatched tool dispatch")
+            continue
         if kind == "mcp_tool_call":
             if item.get("server") != "lens" or item.get("tool") != "terminal":
-                raise ValueError("unapproved MCP tool")
+                raise PermissionError("unapproved MCP tool")
+            if row["type"] != "item.completed":
+                continue
             arguments = item["arguments"]
             if isinstance(arguments, str):
                 arguments = parse_json(arguments)
             ok = item.get("status") == "completed" and not (item.get("result") or {}).get("isError")
-            details = (item.get("result") or {}).get("structuredContent") or {}
+            result = item.get("result") or {}
+            details = result.get("structured_content") or result.get("structuredContent") or {}
             log.append(
                 describe(
                     arguments["command"],
@@ -111,22 +134,45 @@ def telemetry(output: str, files: list[str]) -> Usage:
                 )
             )
         elif kind == "context_compaction":
-            log.append(Event(kind="compact", program="context", ok=True, ms=None))
+            if row["type"] == "item.completed":
+                log.append(Event(kind="compact", program="context", ok=True, ms=None))
         elif kind not in ("agent_message", "reasoning", "plan", "todo_list"):
-            raise ValueError("unexpected agent activity")
+            raise PermissionError("unexpected agent activity")
+    if wrappers:
+        raise ValueError("incomplete tool dispatch")
     if not any(x.kind != "compact" for x in log):
         raise ValueError("no workspace events")
+    return log
+
+
+def telemetry(output: str, files: list[str]) -> Usage:
+    rows = [parse_json(line) for line in output.splitlines() if line.strip()]
+    if (
+        not rows
+        or rows[-1]["type"] != "turn.completed"
+        or sum(r["type"] == "turn.completed" for r in rows) != 1
+    ):
+        raise ValueError("incomplete Codex turn")
     u = rows[-1].get("usage") or {}
-    return Usage(
+    usage = Usage(
         input=u.get("input_tokens"),
         output=u.get("output_tokens"),
         cached=u.get("cached_input_tokens"),
+        writing=u.get("cache_write_input_tokens"),
         reasoning=u.get("reasoning_output_tokens"),
         model=rows[-1].get("model"),
         effort=rows[-1].get("reasoning_effort"),
-        actions=["tool" for x in log if x.kind != "compact"],
-        events=log,
     )
+    try:
+        log = activity(rows, files)
+        return Usage.model_validate(
+            usage.model_dump()
+            | {"actions": ["tool" for x in log if x.kind != "compact"], "events": log}
+        )
+    except PermissionError as exc:
+        raise RejectedActivity("unapproved activity", usage, policy=True) from exc
+    except (KeyError, TypeError, AttributeError, ValueError) as exc:
+        raise RejectedActivity("invalid tool event", usage, policy=False) from exc
 
 
 def exchange(docker: str, name: str) -> list[str]:
@@ -301,6 +347,8 @@ class Native:
                     },
                     usage,
                 )
+            except RejectedActivity as exc:
+                return Reply(None, exc.usage, "policy" if exc.policy else "provider")
             except TimeoutError:
                 return Reply(None, usage, "timeout")
             except (OSError, KeyError, ValueError, TypeError, AttributeError, RecursionError):

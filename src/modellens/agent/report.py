@@ -7,7 +7,7 @@ import hashlib
 from pathlib import Path
 
 from ..serde import canonical
-from .comparison import comparison
+from .comparison import _matrix, comparison
 from .contract import Evidence
 from .decision import Decision
 
@@ -42,16 +42,24 @@ def summary(e: Evidence, d: Decision) -> str:
     return text
 
 
-def render(e: Evidence, d: Decision) -> str:
+def render(e: Evidence, d: Decision, *, legacy_invalid: bool = False) -> str:
     view = Path(__file__).with_name("view.html").read_text(encoding="utf-8")
     data = e.model_dump()
     if e.design.config.experiment == "explore":
-        data["comparison"] = comparison(e, d)
+        data["comparison"] = _matrix(e, d) if legacy_invalid else comparison(e, d)
     if e.version == 1:
         for field in ("auth", "mode", "experiment", "strategy", "prices"):
             data["design"]["config"].pop(field)
     if e.version == 2 and e.design.config.experiment == "explore" and not e.design.diagnostic:
         view = Path(__file__).with_name("benchmark.html").read_text(encoding="utf-8")
+        if d.verdict == "Invalid" and not legacy_invalid:
+            # Keep the original template reproducible for already sealed runs.
+            diagnostics = Path(__file__).with_name("invalid.js").read_text(encoding="utf-8")
+            view = view.replace("/*DIAGNOSTICS*/", diagnostics + "else ")
+        else:
+            view = view.replace("/*DIAGNOSTICS*/", "")
+        inspector = Path(__file__).with_name("inspect.js").read_text(encoding="utf-8")
+        view = view.replace("/*INSPECT*/", inspector.rstrip())
     elif e.version == 2:
         enhancement = Path(__file__).with_name("confirm.js").read_text(encoding="utf-8")
         view = view.replace("toggle(phase);", enhancement + "\ntoggle(phase);")

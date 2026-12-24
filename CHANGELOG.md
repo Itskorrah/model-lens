@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Handle Codex Code Mode dispatch events and retain usage for rejected completed turns. Block rankings when exploration is invalid. Clarify signed stock movements in new native Parcel Desk histories.
+
 - [Native benchmarks](docs/native.md) add passive CLI and login diagnostics, ranked Git drafts, an isolated Codex terminal, explicit ChatGPT authentication and per-attempt activity.
 - Explore all reasoning profiles with paired outcomes, token and time comparisons, estimated API pricing and Pareto frontiers. Confirm one locked change separately. Existing TOML defaults to structured edits and confirmation. New agent evidence uses v2. Existing bundles remain verifiable.
 

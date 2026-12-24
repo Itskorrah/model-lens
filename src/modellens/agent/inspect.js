@@ -1,0 +1,9 @@
+ function inspect(t,n,focus){
+  const el=$('attempts'),rows=e.attempts.filter(a=>a.task===t.id&&a.profile===n);
+  el.innerHTML='<div class="label">'+title(n)+' / '+esc(t.id)+(t.critical?' · Critical':'')+'</div><h3>'+esc(t.description)+'</h3>'+rows.map((a,i)=>'<details '+(!i?'open':'')+'><summary>Attempt '+a.repeat+' · '+(status(a)?'Passed':esc(a.status==='graded'?'Failed':a.status))+' · '+secs(a.ms)+'</summary><p>Requested '+esc(variant(n).model||'default')+' / '+esc(variant(n).effort||'default')+'</p>'+a.calls.map((call,j)=>'<p>Call '+(j+1)+' · Reported model '+esc(call.model||'unverified')+' · Effort '+esc(call.effort||'unverified')+'</p><small>Input '+num(call.input)+' · Cached '+num(call.cached)+' · Cache write '+num(call.writing)+' · Output '+num(call.output)+' · Reasoning '+num(call.reasoning)+'</small><ol>'+(call.events||[]).map(x=>'<li>'+esc(x.kind)+' · '+esc(x.program)+' '+esc(x.paths.join(', '))+' · '+(x.ok?'OK':'Failed')+' · '+secs(x.ms)+'</li>').join('')+'</ol>').join('')+a.checks.map((k,index)=>'<p>'+(index?'Regression':'Target')+' · '+esc(k.status)+' · '+secs(k.ms)+'</p>').join('')+'<small>'+esc(Object.keys(a.changes).join(', '))+' · '+a.lines+' changed lines</small>'+(a.diff?'<pre>'+esc(a.diff)+'</pre>':'')+'</details>').join('')+'<label>Diagnostic rerun<input readonly id="command"></label><button id="copy">Copy command</button>';
+  const dir=location.pathname.split('/').at(-2);
+  $('command').value='model-lens agent rerun '+(/^[a-zA-Z0-9_.-]+$/.test(dir)?'lens-runs/'+dir:'BUNDLE')+' --task '+t.id+' --profile '+n+(c.provider==='replay'?'':' --allow-exec'+(synthetic?'':' --allow-live'))+' --max-attempts 1 -o lens-runs/recheck';
+  $('copy').onclick=()=>{$('command').select();$('copy').textContent=document.execCommand('copy')?'Copied':'Press Ctrl/Cmd+C'};
+  for(const b of document.querySelectorAll('td button'))b.setAttribute('aria-pressed',String(b.dataset.t===t.id&&b.dataset.n===n));
+  if(focus)el.focus();
+ }

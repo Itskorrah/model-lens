@@ -59,10 +59,19 @@ def verify(folder: Path) -> tuple[Evidence, Decision]:
     e = Evidence.model_validate(parse_json(read(folder / "agent.json")))
     d = analyse(e)
     saved = Decision.model_validate(parse_json(read(folder / "decision.json")))
+    report = read(folder / "report.html", 64_000_000)
     if (
         not _agree(d.model_dump(), saved.model_dump())
         or read(folder / "decision.md") != summary(e, saved)
-        or read(folder / "report.html", 64_000_000) != render(e, saved)
+        or (
+            report != render(e, saved)
+            and not (
+                e.version == 2
+                and e.design.config.experiment == "explore"
+                and d.verdict == "Invalid"
+                and report == render(e, saved, legacy_invalid=True)
+            )
+        )
     ):
         raise ValueError("decision or report differs from recomputed evidence")
     return e, d

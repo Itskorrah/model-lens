@@ -10,6 +10,13 @@ from .decision import Decision
 
 
 def comparison(e: Evidence, d: Decision) -> dict[str, Any]:
+    if d.verdict == "Invalid":
+        return {}
+    return _matrix(e, d)
+
+
+def _matrix(e: Evidence, d: Decision) -> dict[str, Any]:
+    """Also used to reproduce the exact bytes of older, invalid v2 reports."""
     if not d.test:
         return {}
     results: dict[str, dict[str, Any]] = {}

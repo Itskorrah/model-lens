@@ -156,7 +156,9 @@ Consult [Codex exec](https://developers.openai.com/codex/noninteractive/), [auth
 - **Docker unavailable** — start a local Linux engine and pre-pull the exact image. Check bind mount permissions and Python availability. Native mode refuses host grading. Windows and Linux support offline use. Docker CI targets Linux. macOS and Windows Docker configurations require separate validation.
 - **Unexpected edits** — remove scratch files and generated caches before finishing. The reviewed text subset excludes symlinks, submodules, binary blobs, control files and history. Projects requiring a full checkout, network, background services or larger files may need a smaller task.
 
-The installed Codex 0.180.0-alpha.5 CLI was probed without a model call. The terminal is a controlled MCP tool, with native root instruction discovery and explicit exploration of nested scopes. This differs from an unrestricted desktop session. No genuine commercial model run is claimed.
+Codex 0.180.0-alpha.5 can wrap typed MCP events in generic Code Mode dispatch events. Model Lens recognises matched `exec` wrappers and tool discovery. Only completed calls to the configured Lens terminal count as workspace activity. Interactive requests and unexpected tools invalidate the attempt, even when the CLI exits successfully. Where a completed turn supplies usage, the attempt retains that usage even if the tool stream is rejected. The CLI may omit effective model and effort. In that case, the report shows only what was requested.
+
+An invalid exploration shows individual measurements and checks without ranking profiles. Missing grades cannot establish a regression. To inspect an older invalid exploration with the updated viewer, use `model-lens agent replay lens-runs/trial -o lens-runs/review`. This writes a fresh report offline, preserves the recorded observations and leaves the original bundle intact. The verdict remains invalid (exit 2).
 
 ## Migration
 
