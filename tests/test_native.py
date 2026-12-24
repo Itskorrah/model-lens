@@ -596,3 +596,110 @@ def test_confirmation_comparison_uses_only_held_out_observations():
         if a.task in tune:
             a.checks[0] = a.checks[0].model_copy(update={"ms": 99999})
     assert comparison(e, d) == result
+
+
+def dispatch_stream(tool="exec"):
+    rows = [json.loads(line) for line in stream().splitlines()]
+    turn = rows.pop()
+    turn["usage"]["cache_write_input_tokens"] = 10
+    call = rows.pop()
+    call["item"]["result"] = {"structured_content": {"ms": 41, "ok": True}}
+
+    def event(type_, id):
+        return {"type": "item." + type_, "item": {"type": "tool_call", "id": id, "tool": tool}}
+
+    return [
+        *rows,
+        event("started", "lookup"),
+        event("completed", "lookup"),
+        event("started", "dispatch"),
+        call,
+        event("completed", "dispatch"),
+        turn,
+    ]
+
+
+def test_code_mode_dispatch_and_metering():
+    rows = dispatch_stream()
+    usage = native.telemetry("\n".join(map(json.dumps, rows)), ["parcel.py"])
+    assert usage.actions == ["tool"]
+    assert usage.events[-1].ms == 41 and usage.events[-1].ok
+    assert usage.writing == 10 and observed([], [usage]) == 300
+    assert "private" not in repr(usage)
+    rows[-3]["item"]["result"]["structured_content"]["ok"] = False
+    assert not native.telemetry("\n".join(map(json.dumps, rows)), []).events[-1].ok
+
+
+@pytest.mark.parametrize(
+    "case", ["foreign", "unpaired", "only_discovery", "foreign_start", "wrong_server", "bad_id"]
+)
+def test_dispatch_fails_closed_without_losing_usage(case):
+    rows = dispatch_stream("local_shell" if case == "foreign" else "exec")
+    if case == "unpaired":
+        rows.pop(-2)
+    if case == "only_discovery":
+        rows.pop(-3)
+    if case == "foreign_start":
+        rows.insert(1, {"type": "item.started", "item": {"type": "command_execution"}})
+    if case == "wrong_server":
+        rows[-3]["item"]["server"] = "other"
+    if case == "bad_id":
+        rows[-2]["item"]["id"] = "unknown"
+    with pytest.raises(native.RejectedActivity) as error:
+        native.telemetry("\n".join(map(json.dumps, rows)), [])
+    assert error.value.usage.actions is None
+    assert observed([], [error.value.usage]) == 300
+
+
+def test_noninteractive_turn_with_input_request_is_rejected(tmp_path, monkeypatch):
+    rows = dispatch_stream()
+    rows.insert(
+        -1,
+        {
+            "type": "item.completed",
+            "item": {"type": "tool_call", "id": "ask", "tool": "request_user_input_async"},
+        },
+    )
+    monkeypatch.setattr(native.shutil, "which", lambda _: "docker")
+    monkeypatch.setattr(native, "execute", lambda *_: (0, ""))
+    adapter = native.Native(
+        Config(version=1, provider="fixture", guidance="b" * 40, image=IMAGE), []
+    )
+    monkeypatch.setattr(
+        adapter, "invoke", lambda *_: native.telemetry("\n".join(map(json.dumps, rows)), [])
+    )
+    reply = adapter.run(REQUEST, tmp_path, 30)
+    assert reply.failure == "policy" and reply.edits is None
+    assert observed([], [reply.usage]) == 300
+
+
+def test_signed_backorder_task_states_direction(repo):
+    tasks = [json.loads(p.read_text()) for p in (repo / ".model-lens/tasks").glob("*.jsonl")]
+    prompt = next(t["description"] for t in tasks if t["id"] == "test")
+    assert "Negative adjustments are outbound backorders" in prompt
+    assert "as returns" not in (repo / "AGENTS.md").read_text()
+
+
+def test_old_invalid_report_verifies_without_ranking_new_runs(tmp_path):
+    from modellens.agent import save
+    from modellens.agent.report import render
+    from modellens.bundle import seal
+
+    e = benchmark_demo()
+    e.attempts[0] = e.attempts[0].model_copy(
+        update={"status": "provider", "checks": [], "changes": {}, "diff": ""}
+    )
+    folder = tmp_path / "old"
+    d = save(e, folder)
+    assert d.verdict == "Invalid" and comparison(e, d) == {}
+    old = render(e, d, legacy_invalid=True)
+    assert "Comparison blocked" not in old and "Comparison blocked" in render(e, d)
+    (folder / "report.html").write_bytes(old.encode())
+    (folder / "SHA256SUMS").unlink()
+    seal(folder)
+    assert verify(folder)[0] == e
+    (folder / "report.html").write_bytes((old + "extra").encode())
+    (folder / "SHA256SUMS").unlink()
+    seal(folder)
+    with pytest.raises(ValueError, match="report differs"):
+        verify(folder)
