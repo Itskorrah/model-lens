@@ -128,6 +128,8 @@ jobs:
           uv pip install --python "$RUNNER_TEMP/clean/bin/python" dist/*.whl
           echo "$RUNNER_TEMP/clean/bin" >> "$GITHUB_PATH"
           cd "$RUNNER_TEMP"
+          clean/bin/model-lens try -o wheel-audit
+          git apply --numstat wheel-audit/test-01.patch
           clean/bin/python -c 'from modellens.agent import replay, analyse; assert analyse(replay()).code == 1'
           clean/bin/model-lens agent demo --positive --ci -o "$GITHUB_WORKSPACE/lens-runs/pass"
           clean/bin/model-lens agent demo -o "$GITHUB_WORKSPACE/lens-runs/block"

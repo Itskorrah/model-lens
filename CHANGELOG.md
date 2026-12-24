@@ -1,6 +1,12 @@
 # Changelog
 
-## Unreleased
+## 2.0.0b1 · Local beta
+
+- Introduce audit, try, history, optional Codex command evidence and installable Codex and Claude Code skills.
+- Check focused pytest assertions against single-expression changes in fresh copies. Export independently tested patches for supported field and boundary cases or new test files.
+- Keep the 1.x evaluation commands and evidence formats available.
+
+## Earlier source changes
 
 - Handle Codex Code Mode dispatch events and retain usage for rejected completed turns. Block rankings when exploration is invalid. Clarify signed stock movements in new native Parcel Desk histories.
 

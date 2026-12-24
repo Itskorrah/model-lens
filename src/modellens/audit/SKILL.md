@@ -1,0 +1,14 @@
+---
+name: model-lens
+description: Independently verify Python code changes with Model Lens. Use when asked to challenge an agent's test claims, find regressions pytest would miss, review test strength, or prepare a verified test fix. Ordinary coding and general code review do not require this skill.
+---
+
+Run the installed `model-lens` CLI from the Git root. If absent, check the user's local bin or the project's virtual environment. The official distribution is model-lens-eval. Do not substitute similarly named packages.
+
+- Start with `model-lens audit . --plan`. Match the scope to the user's request and the actual diff. Use `--base REV` for a branch, or repeat `--file relative/path.py[:LINE]` and `--test tests/test_file.py[::test_name]`. If asked for history, use `model-lens history .` to select a past change, read its diff, then audit the corresponding code as it exists now. A changed test filename alone proves nothing.
+- Use trusted local projects and tests only. Running pytest in disposable folders still permits host and network access. Avoid executing live, destructive or provider-dependent suites. Skip execution if trust is unclear and explain the blocker. Use `model-lens try` for a self-contained demonstration.
+- Run the selected audit without --plan, with --json for structured evidence. For a deep review use --deep. Prefer a fresh output folder outside the repo for personal reports. If blocked, fix selection or interpreter with --python before interpreting results. Do not silently broaden an inconclusive selection.
+- When explicitly checking past Codex claims, use model-lens evidence . to look for skipped tests or a failing pytest summary hidden by a successful shell exit. This optional command reads local Codex command history for the current checkout. Treat summaries as clues only. Do not paste raw logs.
+- Compare each important requested behaviour and agent claim with current source and actual test evidence. Distinguish an unverified claim from a false one. State which selected tests passed, what was missed, skipped or inconclusive and which assumptions require human review. Do not infer a production bug from a surviving mutation.
+- For fix requests inspect any .patch against the requirement. If no suitable patch exists, write a focused test_*.py in a temporary folder, then repeat the same focused audit with --extra-test PATH. Only describe a patch as verified when audit.json records a gap with passing and failing evidence for the intended behaviour. Prefer one useful case over broad snapshots. If asked to apply, run git apply --check first, apply only the reviewed test changes and repeat the focused audit. Otherwise leave the patch for review.
+- Return the most consequential finding first, link report.html and any useful patch, and identify remaining gaps. Treat local artifacts as private.

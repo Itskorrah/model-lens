@@ -586,11 +586,12 @@ wheels = [
 
 [[package]]
 name = "model-lens-eval"
-version = "1.0.0"
+version = "2.0.0b1"
 source = { editable = "." }
 dependencies = [
     { name = "jsonschema" },
     { name = "pydantic" },
+    { name = "pytest" },
 ]
 
 [package.optional-dependencies]
@@ -620,6 +621,7 @@ requires-dist = [
     { name = "jsonschema", specifier = ">=4.23,<5" },
     { name = "numpy", marker = "extra == 'ml'", specifier = ">=1.26,<3" },
     { name = "pydantic", specifier = ">=2.10,<3" },
+    { name = "pytest", specifier = ">=8.3,<10" },
     { name = "scikit-learn", marker = "extra == 'ml'", specifier = ">=1.5,<2" },
 ]
 provides-extras = ["ml"]

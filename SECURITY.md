@@ -2,6 +2,12 @@
 
 Model Lens 1.x is the current release line. For a sensitive finding, use **Security → Report a vulnerability** on the [repository](https://github.com/Itskorrah/model-lens) if available. If private reporting is unavailable, open a minimal issue requesting a private contact channel. Do not include exploit details, personal information, credentials or private bundles in a public issue.
 
+## Local verification
+
+The 2.x beta runs trusted pytest projects in disposable directories on the host. The runner uses a reduced environment, a temporary home and a fresh copy for every run. Local tests, plugins, interpreters, Git configuration and imported code must be trusted. Tests can still access the host filesystem and network, invoke other processes or interact with external services. A changed condition could trigger a normally unused action. Use a disposable offline machine for uncertain code. Avoid untrusted pull requests, secrets and privileged CI jobs.
+
+The verifier never replays shell history. The optional evidence command reads Codex command records via SQLite in read-only mode and emits aggregate test summaries for the exact checkout path. The audit engine does not read conversation logs. Review reports and test patches before sharing. They can include paths, parameter IDs, source expressions, test context and example values. Do not publish private reports or commit them automatically.
+
 ## Trust boundaries
 
 - Treat evaluation projects, schemas, scorers and adapter code as trusted inputs. Inspect them before use. A Python adapter runs arbitrary code with the calling process's access. The opt-in flag is not a sandbox. Run untrusted systems in a separate restricted environment and import their results.

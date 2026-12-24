@@ -1,6 +1,6 @@
 """Local evaluation and policy selection for AI workflows."""
 
-__version__ = "1.0.0"
+__version__ = "2.0.0b1"
 
 from .adapters import ChatConfig, chat, load_experiment
 from .bundle import load_bundle, write_bundle
