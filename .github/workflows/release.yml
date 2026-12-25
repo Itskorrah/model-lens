@@ -6,7 +6,7 @@ on:
     paths:
       - '.github/workflows/release.yml'
       - 'scripts/reproduce.py'
-      - 'releases/v1.0.0.md'
+      - 'releases/v2.0.0b3.md'
   workflow_dispatch:
 
 permissions:
@@ -18,7 +18,7 @@ concurrency:
 
 jobs:
   checks:
-    if: github.event_name == 'push' && github.event.head_commit.message == 'Release v1.0.0'
+    if: github.event_name == 'push' && startsWith(github.event.head_commit.message, 'Release v2.0.0b3')
     uses: ./.github/workflows/ci.yml
 
   package:
@@ -34,6 +34,10 @@ jobs:
         with:
           version: '0.13.9'
           python-version: '3.13'
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
       - name: Build from source and test an isolated wheel install
         run: |
           uv build
@@ -41,7 +45,10 @@ jobs:
           uv pip install --python "$RUNNER_TEMP/clean/bin/python" dist/*.whl
           (
             cd "$RUNNER_TEMP"
-            clean/bin/model-lens --version | grep -Fx 'Model Lens 1.0.0'
+            clean/bin/model-lens --version | grep -Fx 'Model Lens 2.0.0b3'
+            clean/bin/model-lens try -o verification
+            clean/bin/model-lens try --engine node -o node-example
+            test -s node-example/test-01.patch
             clean/bin/model-lens demo --ci -o demonstration
             clean/bin/model-lens verify demonstration
             clean/bin/model-lens init
@@ -52,7 +59,8 @@ jobs:
           uv sync --locked --extra ml
           uv run --no-sync python scripts/reproduce.py --out evidence --expect docs/evidence.json
           cp evidence/migration/discovery/report.html dist/model-lens-demo.html
-          zip -qr dist/model-lens-evidence-v1.0.0.zip evidence
+          (cd "$RUNNER_TEMP/verification" && zip -qr "$GITHUB_WORKSPACE/dist/model-lens-verification.zip" .)
+          zip -qr dist/model-lens-evidence-v2.0.0b3.zip evidence
           cd dist
           sha256sum *.whl *.tar.gz *.html *.zip > SHA256SUMS
           sha256sum -c SHA256SUMS
@@ -66,7 +74,7 @@ jobs:
 
   publish:
     needs: [checks, package]
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push' && github.event.head_commit.message == 'Release v1.0.0'
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push' && startsWith(github.event.head_commit.message, 'Release v2.0.0b3')
     permissions:
       contents: write
     runs-on: ubuntu-latest
@@ -86,6 +94,7 @@ jobs:
           set -euo pipefail
           test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
           (cd dist && sha256sum -c SHA256SUMS)
-          gh release create v1.0.0 --target "$GITHUB_SHA" --title 'Model Lens v1.0.0' \
-            --notes-file releases/v1.0.0.md dist/*
-          gh release view v1.0.0 --json url,isDraft,assets --jq '{url, isDraft, assets: [.assets[].name]}'
+          test -f dist/model_lens_eval-2.0.0b3-py3-none-any.whl
+          gh release create v2.0.0b3 --prerelease --target "$GITHUB_SHA" --title 'Model Lens v2.0.0b3' \
+            --notes-file releases/v2.0.0b3.md dist/*
+          gh release view v2.0.0b3 --json url,isDraft,assets --jq '{url, isDraft, assets: [.assets[].name]}'

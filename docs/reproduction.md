@@ -1,8 +1,12 @@
-# Reproduce the release
+# Reproduce Model Lens results
 
 [Study findings](case-study.md) · [Reference outcomes](evidence.json) · [Input licences](../NOTICE.md)
 
-## Rebuild from a clean checkout
+## Reproduce the verification example
+
+From the current checkout, use `uv sync --locked --group browser`, then `uv run --no-sync playwright install chromium`. Run `uv run --no-sync python scripts/verification_screenshot.py`. The script creates a temporary Git repository with the synthetic shop, runs the audit and confirmation commands, and captures the actual offline report for the README. The timestamp changes on every run. See the [audit guide](audit.md) to verify your own projects.
+
+## Rebuild the original v1.0.0 studies
 
 Use Git and [uv](https://docs.astral.sh/uv/). The initial dependency install needs network access. Study execution uses local inputs only.
 

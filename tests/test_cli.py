@@ -23,7 +23,7 @@ from modellens.serde import file_hash
 def test_entry_points():
     for command in [["model-lens"], [sys.executable, "-m", "modellens"]]:
         result = subprocess.run([*command, "--version"], capture_output=True, check=True, text=True)
-        assert result.stdout.strip() == "Model Lens 1.0.0"
+        assert result.stdout.strip() == "Model Lens 2.0.0b3"
 
 
 def test_complete_cli(tmp_path, capsys):

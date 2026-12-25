@@ -1,6 +1,23 @@
 # Changelog
 
-## Unreleased
+## 2.0.0b3 · Verification beta
+
+- Confirm verified proposals together on the same checkout. Omit fixes already covered by other tests and export one combined patch after reproducing each remaining failure and restoring the original code.
+- Record source positions and patch hashes for reproducibility.
+
+## 2.0.0b2 · Development snapshot
+
+- Audit JavaScript and erasable TypeScript with Node 24+ and node:test. Try the built-in TypeScript example with `model-lens try --engine node`.
+- Propose nested assertions and exact threshold tests, including selected conditional returns. Replay observed assertions after restoring the original code.
+- Verify a new Node test against local helpers with `--append-test`. Include the location of catching assertions in the report.
+
+## 2.0.0b1 · Development snapshot
+
+- Introduce audit, try, history, optional Codex command evidence and installable Codex and Claude Code skills.
+- Check focused pytest assertions against single-expression changes in fresh copies. Export independently tested patches for supported field and boundary cases or new test files.
+- Keep the 1.x evaluation commands and evidence formats available.
+
+## Earlier source changes
 
 - Handle Codex Code Mode dispatch events and retain usage for rejected completed turns. Block rankings when exploration is invalid. Clarify signed stock movements in new native Parcel Desk histories.
 

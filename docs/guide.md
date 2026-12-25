@@ -1,4 +1,6 @@
-# Connect a system
+# Connect a system for workflow evaluation
+
+For the current regression verifier, start with the [audit guide](audit.md). This guide covers the separate evaluation SDK and CLI.
 
 For coding-agent comparisons, see [Agent Experiments](agent-experiments.md) for Git import, provider setup and the typed Python API.
 

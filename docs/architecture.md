@@ -2,6 +2,14 @@
 
 [Integration guide](guide.md) · [Decision rules](methodology.md) · [Case study](case-study.md)
 
+## Regression verification
+
+Start with the [audit guide](audit.md). The command layer in [audit/cli.py](../src/modellens/audit/cli.py) snapshots a trusted Git root and chooses a test runner. [plan.py](../src/modellens/audit/plan.py) and [javascript.py](../src/modellens/audit/javascript.py) identify editable syntax and preserve the original bytes. A trial runs one changed expression in a disposable copy. Pytest traces individual tests. The Node runner reads built-in coverage and structured test events for the selected group.
+
+A passing baseline is required before interpreting simulated changes. The verifier distinguishes assertion failures from non-assertion errors, checks for stable discovery and records the exact assertion line for each proposed test. [confirm.py](../src/modellens/audit/confirm.py) reconstructs supported additions against the same snapshot, replays a wider selection, removes redundant proposals and checks the combined patch. The HTML and JSON reports, test patches and run metadata stay local. No model or service is involved.
+
+The remaining sections describe the separate evaluation and agent experiment systems.
+
 ## Where Model Lens fits
 
 The starting point was a repository review question. A change saves model calls but breaks a few cases. Can someone reproduce that decision from files, identify the exact regressions and try the chosen route in their application?

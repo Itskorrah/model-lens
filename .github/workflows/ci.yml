@@ -77,6 +77,10 @@ jobs:
         with:
           version: '0.13.9'
           python-version: ${{ matrix.python }}
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
       - run: uv sync --locked
       - run: uv run --no-sync ruff check .
       - run: uv run --no-sync ruff format --check .
@@ -128,6 +132,8 @@ jobs:
           uv pip install --python "$RUNNER_TEMP/clean/bin/python" dist/*.whl
           echo "$RUNNER_TEMP/clean/bin" >> "$GITHUB_PATH"
           cd "$RUNNER_TEMP"
+          clean/bin/model-lens try -o wheel-audit
+          git apply --numstat wheel-audit/test-01.patch
           clean/bin/python -c 'from modellens.agent import replay, analyse; assert analyse(replay()).code == 1'
           clean/bin/model-lens agent demo --positive --ci -o "$GITHUB_WORKSPACE/lens-runs/pass"
           clean/bin/model-lens agent demo -o "$GITHUB_WORKSPACE/lens-runs/block"

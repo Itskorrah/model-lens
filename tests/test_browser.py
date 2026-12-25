@@ -230,3 +230,21 @@ def test_ungraded_attempts_have_no_ranking(page, tmp_path, width):
     page.locator("#matrix button.pass").first.click()
     assert "Target" in page.locator("#attempts").inner_text()
     assert page.locator("body").evaluate("el=>el.scrollWidth<=innerWidth")
+
+
+@pytest.mark.parametrize("width", [360, 1152])
+def test_audit_report_offline(page, tmp_path, width):
+    from modellens.cli import main
+
+    out = tmp_path / "example"
+    assert main(["try", "-o", str(out)]) == 0
+    page.set_viewport_size({"width": width, "height": 800})
+    page.goto((out / "report.html").as_uri())
+    assert page.locator("article").count() == 2
+    page.get_by_text("Inspect patch").click()
+    assert "refunded" in page.locator("article details pre").first.inner_text()
+    with page.expect_download(timeout=5000) as saved:
+        page.locator("a[download]").click()
+    assert saved.value.suggested_filename == "test-01.patch"
+    assert saved.value.path().read_bytes() == (out / "test-01.patch").read_bytes()
+    assert page.locator("body").evaluate("el=>el.scrollWidth<=innerWidth")

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import subprocess
 import sys
 import webbrowser
 from datetime import UTC, datetime
@@ -37,11 +38,15 @@ def _output(p: argparse.ArgumentParser) -> None:
 
 def _parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
-        prog="model-lens", description="Measure, optimise and verify AI workflows locally."
+        prog="model-lens",
+        description="Find regressions your Python, JavaScript and TypeScript tests miss. Start with model-lens try or audit . --plan.",
     )
     p.add_argument("--version", action="version", version=f"Model Lens {__version__}")
     sub = p.add_subparsers(dest="command", required=True, metavar="COMMAND")
     from .agent.cli import register
+    from .audit.cli import register as audit_commands
+
+    audit_commands(sub)
 
     register(
         sub.add_parser("agent", help="Test coding agent settings and instructions on Git tasks")
@@ -229,6 +234,10 @@ def _emit(output: str, path: Path | None) -> None:
 
 def _dispatch(args: argparse.Namespace) -> int:
     command = args.command
+    if command in {"audit", "try", "install-skill", "history", "evidence", "confirm"}:
+        from .audit.cli import dispatch as audit_dispatch
+
+        return audit_dispatch(args)
     if command == "agent":
         from .agent.cli import dispatch
 
@@ -353,10 +362,20 @@ def main(argv: list[str] | None = None) -> int:
         for stream in (sys.stdout, sys.stderr):
             if hasattr(stream, "reconfigure") and not stream.isatty():
                 stream.reconfigure(encoding="utf-8")
+    if not (sys.argv[1:] if argv is None else argv):
+        print(f"""Model Lens {__version__}  /  Would your tests catch a regression?
+
+  model-lens try --open          See an actual test improvement in a tiny example
+  model-lens audit . --plan      Inspect a Git checkout without executing it
+  model-lens audit . --open      Run trusted tests in temporary copies
+  model-lens confirm REPORT --all  Recheck fixes against all recognized tests
+  model-lens install-skill       Add $model-lens to Codex
+  model-lens --help              See all commands including legacy experiments""")
+        return 0
     args = _parser().parse_args(argv)
     try:
         return _dispatch(args)
-    except (ValueError, OSError, RecursionError) as exc:
+    except (ValueError, OSError, RecursionError, subprocess.TimeoutExpired) as exc:
         print(f"model-lens: {exc}", file=sys.stderr)
         return 2
     except KeyboardInterrupt:

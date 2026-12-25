@@ -162,4 +162,4 @@ An invalid exploration shows individual measurements and checks without ranking 
 
 ## Migration
 
-The source version keeps structured editing, API authentication and confirmation as defaults for existing TOML. The new shortcut defaults to native exploration. Historical v1 workflow and agent evidence remains readable. New agent bundles are v2. Keep old evidence unchanged and start a fresh experiment instead of resuming a journal created by an earlier implementation. No release or wheel publication is implied.
+The source version keeps structured editing, API authentication and confirmation as defaults for existing TOML. The new shortcut defaults to native exploration. Historical v1 workflow and agent evidence remains readable. New agent bundles are v2. Keep old evidence unchanged and start a fresh experiment instead of resuming a journal created by an earlier implementation. For the regression verifier and installation instructions, see the [project overview](../README.md).
