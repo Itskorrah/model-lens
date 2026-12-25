@@ -63,6 +63,19 @@ A report directory contains report.html, audit.json and any independently verifi
 - For more involved Python behaviour, write a new test in a file outside the checkout. Use a unique name such as test_refund_limit.py and pass `--extra-test path/to/test_refund_limit.py` with the same selection. The runner places it alongside the first selected test under a tests directory, preserving case and nested folders. Otherwise it uses the top-level tests directory in the temporary copy. Prefer a single focused function. The candidate must pass alongside the selected originals and independently, then fail by assertion on the altered code. Use `--no-patches` to disable proposals.
 - Review each patch separately. Generated patches can overlap. Re-audit after applying one. With the example output folder above, use `git apply --check lens-runs/review/test-01.patch` before `git apply lens-runs/review/test-01.patch`. Run the full project suite afterwards.
 
+## Confirm the combined patch
+
+Run `model-lens confirm lens-runs/review --all --plan` to preview all recognized test files. Without `--all`, confirmation uses the complete files selected by the audits. Use `--test` to specify files, including quoted Node filename patterns. Include any file the patch will modify. Run from the original Git root or pass `--repo PATH`. Only run reports and tests you trust.
+
+```sh
+model-lens confirm lens-runs/review lens-runs/edge --all --seconds 300 -o lens-runs/checked
+git apply --check lens-runs/checked/tests.patch
+```
+
+Supply one or more audit output folders from the same snapshot and runner. Confirmation only processes verified test improvements. It rejects a changed snapshot, ambiguous edits or conflicting proposals. It checks the original suite against each change and omits fixes that existing assertions already cover. It then checks the combined patch on the unchanged code, each simulated change and the restored original. Each retained change must fail at its proposed assertion, accounting for shifted line numbers.
+
+The output includes report.html and confirmation.json. Exit 0 means a verified patch or no patch needed. Exit 2 indicates invalid input or blocked confirmation. No patch is exported for skipped tests, non-assertion failures or incomplete verification. Use `--test` to restrict the group if necessary. The default budget is 300 seconds total with up to 90 seconds per run. `--all` selects pytest filenames or Node test filenames containing a node:test reference. It does not run package scripts, browser rehearsals or every possible framework.
+
 ## Evidence from earlier work
 
 `model-lens history . --count 12` lists recent supported commits with a sample source file and any accompanying test filenames. Inspect an old fix, then target its current behaviour with `audit --file`. History selection does not replay past commits.

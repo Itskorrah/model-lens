@@ -1,67 +1,96 @@
 # Model Lens
 
-**Your AI says it's done. Would your tests catch a regression?**
+**Would your tests catch a regression?** Model Lens makes one small change at a time in temporary copies of your code, runs your tests, and shows what slipped through. When it finds a missing check, it can write a test patch and prove which change it catches.
 
-Model Lens runs your tests against small, deliberate changes in disposable copies of your Git checkout. When a change slips through, it tries to write a test that catches it. You get a local report and a patch you can review before touching your code.
+Use it after an AI coding agent finishes a task, before a commit, or when reviewing a risky change. The verifier runs locally without model calls, an API key, Docker or an account.
 
-No model calls, API key, Docker or account required for the verifier. Install with Python 3.11+. The beta supports Python with pytest and JavaScript or erasable TypeScript with Node’s built-in test runner. Use it after an agent finishes a task, before you commit or during review.
+[Quick start](#quick-start) · [Audit guide](docs/audit.md) · [Codex and Claude Code](#codex-and-claude-code) · [Releases](https://github.com/Itskorrah/model-lens/releases)
 
-## Try it in a minute
+## A passing test that missed a refund
 
-From this checkout with [uv](https://docs.astral.sh/uv/), install the CLI and run a small offline example.
+A checkout test checks that a customer bought four items. The receipt also records two refunds. If the code drops the refunded quantity, the test still passes.
+
+Model Lens proposed `assert actual['refunded'] == 2`. That assertion passed on the original code, failed when the refund disappeared, and passed again after restoration. The number of tests stayed the same. **The test now catches the missing refund.**
+
+[![Confirmation report for the synthetic shop. One simulated regression missed before and caught after adding the refund assertion.](docs/images/audit.png)](docs/images/audit.png)
+
+[Reproduce this example](docs/reproduction.md#reproduce-the-verification-example) with the bundled synthetic shop.
+
+## Quick start
+
+Install the **2.0 beta** with [uv](https://docs.astral.sh/uv/) and Git. The CLI uses Python 3.11 or newer.
 
 ```sh
-uv tool install --link-mode copy .
+uv tool install --python 3.13 git+https://github.com/Itskorrah/model-lens.git
 model-lens try --open
 ```
 
-Alternatively, run `python -m pip install .` in a fresh virtual environment. The distribution is `model-lens-eval`. The similarly named PyPI package `model-lens` is unrelated. The v1 release predates verification.
+Already cloned the repository? Run `uv tool install .` or `python -m pip install .` in a fresh environment. The distribution is `model-lens-eval`. The original v1.0.0 release predates the verifier.
 
-The example processes a refund. A test checks the original quantity but overlooks the refunded amount. Model Lens drops each field separately. Losing the quantity breaks the test. Losing the refund passes. The report shows the additional assertion and the exact failure it catches.
+| Project | What you need |
+| --- | --- |
+| Python | pytest 8.3 or 9 and your project dependencies. Model Lens looks in the project's `.venv` first. Override with `--python PATH`. |
+| JavaScript or TypeScript | Node 24+ and self-contained `node:test` files. Try `model-lens try --engine node --open`. Override with `--node PATH`. |
 
-![Example verification report](docs/images/audit.png)
+Node must be able to execute your TypeScript directly. The snapshot excludes `node_modules`. There is no package install, build step, type checker, Jest or Vitest runner.
 
-## Check your own work
+## Check your project
 
-At the root of a **trusted** Git project, preview the selection, then run it.
+Work from the root of a **trusted Git checkout**. Your tests run with your user permissions and can access the network and filesystem. Review the [execution boundaries](SECURITY.md#local-verification) before running unfamiliar code.
 
 ```sh
 model-lens audit . --plan
-model-lens audit . --open
+model-lens audit . -o lens-runs/review --open
 ```
 
-For **JavaScript and TypeScript**, install Node 24+ and try `model-lens try --engine node --open`. A score of 11 passes both `>= 10` and `> 10`. The generated test checks 10 and catches the difference. Use self-contained `node:test` files. The runner skips `node_modules`, package scripts, transpilation and type checking. For mixed projects select `--engine node` or `--engine python`.
+The plan previews the scope and selected tests without executing them. The audit starts from the current diff, including staged and non-ignored untracked files. In a clean checkout it looks for a recent source change. Use a fresh output folder for each run.
 
-For **Python**, Model Lens uses the project's `.venv` if present, otherwise its own interpreter. Use `--python PATH` to select another environment. Your tests execute with your user permissions. **Temporary copies are not a security sandbox.** Review the tests and avoid live integrations. See [execution boundaries](SECURITY.md#local-verification).
-
-To check one behaviour, name its file or line and its tests. For example, run this from the Model Lens checkout.
+To focus on a particular change, substitute your own file and test names.
 
 ```sh
-model-lens audit . --file src/modellens/agent/native.py:160 --test tests/test_native.py::test_code_mode_dispatch_and_metering --open
+model-lens audit . --file billing.py:42 --test tests/test_billing.py
+model-lens audit . --file src/score.ts --test tests/score.test.ts
 ```
 
-### Use it inside Codex or Claude Code
+### Read the result
+
+| Finding | What to do |
+| --- | --- |
+| **Test improvement verified** | Review the proposed assertion and check the expected value against your requirements. |
+| **Survived** | The selected tests still passed. Look for an input that distinguishes the two versions. The change may be equivalent. |
+| **Caught** | An existing assertion failed on the altered copy. Inspect the failure in the report. |
+| **Inconclusive or blocked** | Check discovery, imports, coverage, timeouts and unexpected exceptions before drawing conclusions. |
+
+A missed simulation alone cannot establish a production bug. Each report covers only the tests and changes it lists.
+
+### Confirm a patch before applying it
+
+If the audit produced verified improvements, check them together against the wider suite.
 
 ```sh
-model-lens install-skill
-model-lens install-skill --claude
+model-lens confirm lens-runs/review --all --plan
+model-lens confirm lens-runs/review --all -o lens-runs/checked --open
 ```
 
-Install only for the client you use. In a new session try `$model-lens check my latest changes` in Codex or `/model-lens check my latest changes` in Claude Code. The skill can match changes against your request and propose a test for a surviving change. Using your coding agent consumes its usual allowance.
+Confirmation removes proposals already covered elsewhere, tests the remaining changes together, and checks the failing assertion lines. A successful comparison exports one `tests.patch` when improvements remain. The checkout must still match the audit. Inspect the patch and check that it applies with `git apply --check lens-runs/checked/tests.patch`.
 
-## What the result means
+The verifier leaves your source files alone. Keep reports private until reviewed. They can include test names, local paths, code and example data.
 
-| Finding | Evidence | Next step |
+## Codex and Claude Code
+
+After installing the CLI, run the installer for your client.
+
+| Client | Install | Try in a new session |
 | --- | --- | --- |
-| Test improvement verified | Existing tests passed with a simulated regression. A proposed test passed on the original and failed on the altered copy. | Review whether the expected behaviour is correct, then inspect the patch. |
-| Survived | Focused tests still passed. The change could be irrelevant or equivalent. | Check a real input that distinguishes the two versions. |
-| Caught | A test assertion failed on the altered copy. | Review the assertion if the failure is surprising. |
-| Inconclusive or blocked | Setup, discovery, timing, reachability or a non-assertion error prevented a reliable comparison. | Resolve the cause and rerun. |
+| Codex | `model-lens install-skill` | `$model-lens Check my latest changes and verify any missing tests.` |
+| Claude Code | `model-lens install-skill --claude` | `/model-lens Check my latest changes and verify any missing tests.` |
 
-**A test gap is different from a production bug.** A report covers the selected tests and expressions only. Keep reports private until reviewed. They contain code fragments and test identifiers.
+The skill can write a scenario using existing project helpers and ask the verifier to check it. Your coding agent uses its usual allowance. Running the verification commands directly uses no model tokens.
 
-[Audit guide and CI](docs/audit.md) · [Security](SECURITY.md) · [Changelog](CHANGELOG.md) · [MIT licence](LICENSE)
+## Documentation
 
-### Existing users
+- [Audit and confirmation](docs/audit.md) covers test selection, supported syntax, custom test proposals, budgets, JSON and CI exit codes.
+- [Architecture](docs/architecture.md) explains evidence collection and the separation between verification and agent experiments.
+- The existing [evaluation SDK](docs/guide.md), [agent benchmarks](docs/native.md), and [replay GitHub Action](action.yml) remain available for separate workflows.
 
-The earlier [workflow SDK](docs/guide.md), [benchmark experiments](docs/native.md) and replay GitHub Action remain available. Use `model-lens demo` for the legacy workflow example. The current verifier starts with `model-lens try` and `model-lens audit`.
+[Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Changelog](CHANGELOG.md) · [MIT licence](LICENSE)

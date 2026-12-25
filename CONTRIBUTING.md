@@ -4,7 +4,7 @@ Start with a small case where current behaviour is wrong or difficult to underst
 
 ## Development environment
 
-Use Python 3.11 or later and [uv](https://docs.astral.sh/uv/). A checkout can also be installed with `python -m pip install .`. For reproducible development and the ML examples use the lockfile.
+Use Git, Python 3.11 or later, Node 24+ for the JavaScript and TypeScript tests, and [uv](https://docs.astral.sh/uv/). A checkout can also be installed with `python -m pip install .`. For reproducible development and the ML examples use the lockfile.
 
 ```sh
 git clone https://github.com/Itskorrah/model-lens.git
@@ -32,7 +32,7 @@ In PowerShell use `$env:LENS_BROWSER = "1"` and `$env:LENS_BROWSER_ENGINE = "chr
 - Explain the change, how it affects existing reports and which cases verify it. Keep fixes focused. Include a regression test for incorrect behaviour.
 - Keep replay and verification independent of external calls. New adapters need explicit permissions, bounded operations, tests for missing measurements and safe error handling.
 - For new checks, document the denominator, empty input behaviour, false positives and false negatives. Update [methods](docs/methodology.md), tests and report labels together.
-- For report changes, check narrow and wide layouts, keyboard navigation, untrusted text and offline use. Regenerate examples with `uv run --no-sync python scripts/screenshots.py lens-runs/demo/report.html docs/images` after creating the demo.
+- For report changes, check narrow and wide layouts, keyboard navigation, untrusted text and offline use. Regenerate the README image with `uv run --no-sync python scripts/verification_screenshot.py`. For the workflow SDK, regenerate examples with `uv run --no-sync python scripts/screenshots.py lens-runs/demo/report.html docs/images` after creating the demo.
 - For study changes, [reproduce the suite](docs/reproduction.md) and explain changes to evidence rather than silently updating expected values. Identify imported, simulated and measured observations. Preserve third-party attribution.
 - Never commit private runs, personal data, credentials, weights or unlicensed examples. Review generated code and describe material AI assistance in the pull request.
 
