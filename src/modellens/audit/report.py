@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import base64
+import hashlib
 import json
 from html import escape
 from pathlib import Path
@@ -39,6 +41,11 @@ small{display:block;color:#537074;margin-top:8px}footer{border-top:1px solid #cf
 """
 
 
+def download_url(body: str) -> str:
+    # A file:// link may navigate to a text view instead of downloading.
+    return "data:application/octet-stream;base64," + base64.b64encode(body.encode()).decode("ascii")
+
+
 def report(r: dict[str, Any], patches: dict[str, str]) -> str:
     def e(x: Any) -> str:
         return escape(str(x))
@@ -72,7 +79,7 @@ def report(r: dict[str, Any], patches: dict[str, str]) -> str:
                 if "restored_passed" in proof
                 else ""
             )
-            cards += f'<p>The existing tests missed this change. The new assertion failed on the altered copy at line {proof["line"]}.</p><small>{origin} · Original code with patch · {proof["original_passed"]} passed{replay}</small><small>{e(proof["node"])}</small><pre>+ {e(row["assertion"])}</pre><p>Confirm the observed value matches your requirements before applying.</p><a href="{name}" download>Save test patch</a><details><summary>Inspect patch</summary><pre>{e(patches[name])}</pre></details>'
+            cards += f'<p>The existing tests missed this change. The new assertion failed on the altered copy at line {proof["line"]}.</p><small>{origin} · Original code with patch · {proof["original_passed"]} passed{replay}</small><small>{e(proof["node"])}</small><pre>+ {e(row["assertion"])}</pre><p>Confirm the observed value matches your requirements before applying.</p><a href="{download_url(patches[name])}" download="{name}">Save test patch</a><details><summary>Inspect patch</summary><pre>{e(patches[name])}</pre></details>'
         elif state == "survived":
             cards += "<p>The focused tests still passed. Check whether this change matters for a real input. It may be equivalent for these tests.</p>"
             if row.get("proposal"):
@@ -104,7 +111,67 @@ def report(r: dict[str, Any], patches: dict[str, str]) -> str:
 
 def write(out: Path, r: dict[str, Any], patches: dict[str, str]) -> None:
     out.mkdir(parents=True, exist_ok=False)
+    for row in r.get("findings", []):
+        if "patch" in row:
+            row["patch_sha256"] = hashlib.sha256(patches[row["patch"]].encode()).hexdigest()
     for name, body in patches.items():
         (out / name).write_bytes(body.encode())
     (out / "audit.json").write_bytes((json.dumps(r, indent=2, ensure_ascii=False) + "\n").encode())
     (out / "report.html").write_bytes(report(r, patches).encode())
+
+
+def comparison(r: dict[str, Any], patch: str) -> str:
+    """Standalone report for the same changes before and after combining proposals."""
+
+    def e(value: Any) -> str:
+        return escape(str(value))
+
+    proven = r["status"] == "verified"
+    blocked = r["status"] == "blocked"
+    title = (
+        "Combined test patch verified"
+        if proven
+        else ("Confirmation stopped" if blocked else "Existing tests already caught these changes")
+    )
+    rows = r["findings"]
+    old = sum(bool(row["previous_failures"]) for row in rows)
+    stats = [
+        ("Original tests passed", r.get("before", "—")),
+        ("Patched tests passed", r.get("after", "—") if proven else "—"),
+        ("Caught before", f"{old} / {len(rows)}" if not blocked else "—"),
+        ("Caught with patch", f"{len(rows)} / {len(rows)}" if proven else "—"),
+    ]
+    cards = ""
+    for row in rows:
+        verified = proven and row["status"] == "verified"
+        label = (
+            "Missed before · caught with patch"
+            if verified
+            else ("Already caught · omitted" if row["previous_failures"] else "Unconfirmed")
+        )
+        cards += f'<article><span class="{"caught" if verified else "other"}">{label}</span><small>{e(row["file"])} · line {row["line"]}</small><strong>{e(row["reason"])}</strong><pre>- {e(row["before"])}\n+ {e(row["after"])}</pre>'
+        if verified:
+            origin = {
+                "observed": "Generated assertion",
+                "boundary": "Generated boundary test",
+                "appended": "Supplied scenario",
+                "supplied": "Supplied test file",
+            }
+            cards += f"<b>{origin.get(row['origin'], 'Test change')}</b><pre>+ {e(row['assertion'])}</pre>"
+        for name, line in (row["previous_failures"] or row.get("failures", {})).items():
+            cards += f"<small>{e(name)} · line {e(line)}</small>"
+        cards += "</article>"
+    action = (
+        f'<p>After restoring the original code, {r.get("restored")} passed again. Confirm that the expected values match your requirements.</p><a href="{download_url(patch)}" download="tests.patch">Save combined test patch</a><details><summary>Inspect changes</summary><pre>{e(patch)}</pre></details>'
+        if patch
+        else f"<p>{e(r.get('error', 'The selected tests already cover these simulations. No patch needed.'))}</p>"
+    )
+    return f"""<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Model Lens · {e(r["project"])}</title><style>{STYLES}</style><main>
+<header><strong>MODEL LENS</strong>{e(r["project"])}</header><h1>{title}</h1>
+<p>{len(r["tests"])} original test file{"s" if len(r["tests"])!=1 else ""} · {e(r["runner"])} · {r["runs"]} runs · {e(r["created"])}</p>
+<section class="stats">{"".join(f"<div><strong>{v}</strong>{k}</div>" for k, v in stats)}</section>
+{action}<h2>Simulated changes</h2>{cards}
+<aside><b>Scope</b><p>These results apply to the selected tests and simulated changes. A missed change alone does not establish a production defect.</p>
+<details><summary>Original test files</summary><pre>{e(chr(10).join(r["tests"]))}</pre></details></aside>
+<footer><a href="confirmation.json">Machine-readable results</a><small>Snapshot SHA-256 · {r["snapshot"]}</small></footer></main></html>"""

@@ -234,7 +234,7 @@ def _emit(output: str, path: Path | None) -> None:
 
 def _dispatch(args: argparse.Namespace) -> int:
     command = args.command
-    if command in {"audit", "try", "install-skill", "history", "evidence"}:
+    if command in {"audit", "try", "install-skill", "history", "evidence", "confirm"}:
         from .audit.cli import dispatch as audit_dispatch
 
         return audit_dispatch(args)
@@ -368,6 +368,7 @@ def main(argv: list[str] | None = None) -> int:
   model-lens try --open          See an actual test improvement in a tiny example
   model-lens audit . --plan      Inspect a Git checkout without executing it
   model-lens audit . --open      Run trusted tests in temporary copies
+  model-lens confirm REPORT --all  Recheck fixes against all recognized tests
   model-lens install-skill       Add $model-lens to Codex
   model-lens --help              See all commands including legacy experiments""")
         return 0

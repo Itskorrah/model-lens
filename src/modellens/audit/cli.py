@@ -11,7 +11,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from . import javascript, node, plan
+from . import confirm, javascript, node, plan
 from .report import LABELS, TITLES, write
 from .run import audit, interpreter, proposal_path
 
@@ -35,6 +35,7 @@ test('above threshold qualifies', () => {
 
 
 def register(sub: argparse._SubParsersAction[Any]) -> None:
+    confirm.register(sub)
     for cmd, desc in (
         ("audit", "Check trusted Python, JavaScript or TypeScript tests in disposable copies"),
         ("try", "Run a tiny example with a real test gap"),
@@ -172,6 +173,8 @@ def dispatch(a: argparse.Namespace) -> int:
     out = a.out or Path("lens-runs") / now.strftime("audit-%Y%m%dT%H%M%S-%fZ")
     if out.exists() or out.is_symlink():
         raise ValueError("Choose a new report folder")
+    if a.command == "confirm":
+        return confirm.dispatch(a, out, now.strftime("%d %b %Y %H:%M UTC"))
     targets: dict[str, set[int] | None]
     use_node = False
     if a.command == "try":

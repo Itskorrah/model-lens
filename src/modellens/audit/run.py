@@ -346,6 +346,7 @@ def audit(
             "file": c.file,
             "line": c.line,
             "reason": c.reason,
+            "start": c.start,
             "before": c.original,
             "after": c.replacement,
             "tests": ids,
