@@ -1,13 +1,13 @@
 name: Release
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - '.github/workflows/release.yml'
-      - 'scripts/reproduce.py'
-      - 'releases/v2.0.0b3.md'
   workflow_dispatch:
+    inputs:
+      publish:
+        description: Run the full test matrix and publish the beta from main
+        type: boolean
+        default: false
+        required: true
 
 permissions:
   contents: read
@@ -18,7 +18,7 @@ concurrency:
 
 jobs:
   checks:
-    if: github.event_name == 'push' && startsWith(github.event.head_commit.message, 'Release v2.0.0b3')
+    if: github.ref == 'refs/heads/main' && inputs.publish
     uses: ./.github/workflows/ci.yml
 
   package:
@@ -74,7 +74,7 @@ jobs:
 
   publish:
     needs: [checks, package]
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push' && startsWith(github.event.head_commit.message, 'Release v2.0.0b3')
+    if: github.ref == 'refs/heads/main' && inputs.publish
     permissions:
       contents: write
     runs-on: ubuntu-latest

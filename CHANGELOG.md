@@ -2,6 +2,8 @@
 
 ## 2.0.0b3 · Verification beta
 
+- Run GitHub workflows on manual dispatch only. Normalize Windows short paths in Python test tracing.
+
 - Confirm verified proposals together on the same checkout. Omit fixes already covered by other tests and export one combined patch after reproducing each remaining failure and restoring the original code.
 - Record source positions and patch hashes for reproducibility.
 

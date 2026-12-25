@@ -27,6 +27,12 @@ LENS_BROWSER=1 LENS_BROWSER_ENGINE=webkit uv run --no-sync pytest -m browser -q
 
 In PowerShell use `$env:LENS_BROWSER = "1"` and `$env:LENS_BROWSER_ENGINE = "chromium"` before running `uv run --no-sync pytest -q`. The [test workflow](.github/workflows/ci.yml) exercises the core on Linux and Windows, adds a separate ML job, runs both browser engines on Linux and checks successful and blocked composite-action outcomes.
 
+## When to run GitHub Actions
+
+Use the local checks above by default. Pushes and pull requests do not start Actions. Manually dispatch Test only when a hosted environment is needed. Release builds a package on manual dispatch. Selecting `publish` on main also runs the full test matrix and publishes after both checks and packaging pass. Skip a separate Test run in that case.
+
+For a version change, regenerate the study reference locally and compare all outcomes before updating `docs/evidence.json`. Commit the regenerated metadata only after accounting for any differences.
+
 ## Pull requests
 
 - Explain the change, how it affects existing reports and which cases verify it. Keep fixes focused. Include a regression test for incorrect behaviour.

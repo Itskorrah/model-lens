@@ -6,6 +6,10 @@
 
 From the current checkout, use `uv sync --locked --group browser`, then `uv run --no-sync playwright install chromium`. Run `uv run --no-sync python scripts/verification_screenshot.py`. The script creates a temporary Git repository with the synthetic shop, runs the audit and confirmation commands, and captures the actual offline report for the README. The timestamp changes on every run. See the [audit guide](audit.md) to verify your own projects.
 
+## Check the current study reference
+
+From the current checkout run `uv sync --locked --python 3.13 --extra ml`, then `uv run --no-sync python scripts/reproduce.py --out lens-runs/studies-current --expect docs/evidence.json`. The beta reference records the current CLI version. Its 11 experiment outcomes and monitoring results match the original release. Version-specific checks below use the reference bundled in that tag.
+
 ## Rebuild the original v1.0.0 studies
 
 Use Git and [uv](https://docs.astral.sh/uv/). The initial dependency install needs network access. Study execution uses local inputs only.
