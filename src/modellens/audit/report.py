@@ -169,7 +169,7 @@ def comparison(r: dict[str, Any], patch: str) -> str:
     return f"""<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Model Lens · {e(r["project"])}</title><style>{STYLES}</style><main>
 <header><strong>MODEL LENS</strong>{e(r["project"])}</header><h1>{title}</h1>
-<p>{len(r["tests"])} original test file{"s" if len(r["tests"])!=1 else ""} · {e(r["runner"])} · {r["runs"]} runs · {e(r["created"])}</p>
+<p>{len(r["tests"])} original test file{"s" if len(r["tests"]) != 1 else ""} · {e(r["runner"])} · {r["runs"]} runs · {e(r["created"])}</p>
 <section class="stats">{"".join(f"<div><strong>{v}</strong>{k}</div>" for k, v in stats)}</section>
 {action}<h2>Simulated changes</h2>{cards}
 <aside><b>Scope</b><p>These results apply to the selected tests and simulated changes. A missed change alone does not establish a production defect.</p>
