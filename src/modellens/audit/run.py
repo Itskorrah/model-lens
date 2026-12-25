@@ -35,7 +35,7 @@ def interpreter(root: Path, python: str | None) -> str:
 @contextmanager
 def workspace(data: dict[str, bytes]) -> Iterator[tuple[Path, Path, dict[str, str]]]:
     with tempfile.TemporaryDirectory(prefix="ml-") as folder:
-        dest = Path(folder)
+        dest = Path(folder).resolve()
         root = dest / "checkout"
         home = dest / "home"
         home.mkdir()

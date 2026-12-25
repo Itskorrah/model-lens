@@ -297,3 +297,24 @@ def test_capture_bounds_and_conditional():
     data = {"fee.py": b"def fee(n):\n    return 1 if n > 5 else 0\n"}
     change = plan.changes("fee.py", data["fee.py"], None)[0]
     assert b"fee(5) == 0" in run.boundary(data, change)[1]
+
+
+def test_observer_matches_path_alias_but_not_a_different_module(tmp_path):
+    import os
+    from types import SimpleNamespace
+
+    target = tmp_path / "orders.py"
+    target.touch()
+    other = tmp_path / "another"
+    other.mkdir()
+    (other / "orders.py").touch()
+    observer = probe.Observer([str(target)])
+    observer.current = "test_orders"
+
+    def trace(filename, line):
+        frame = SimpleNamespace(f_code=SimpleNamespace(co_filename=str(filename)), f_lineno=line)
+        observer.trace(frame, "line", None)
+
+    trace(os.path.join(str(other), "..", "orders.py"), 12)
+    trace(other / "orders.py", 13)
+    assert observer.hits == {f"{target}:12": {"test_orders"}}

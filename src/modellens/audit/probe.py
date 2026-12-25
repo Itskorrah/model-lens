@@ -17,6 +17,7 @@ import pytest
 class Observer:
     def __init__(self, targets: list[str]):
         self.files = {os.path.normcase(str(Path(p).resolve())): p for p in targets}
+        self.names = {os.path.basename(path) for path in self.files}
         self.index: dict[str, str | None] = {}
         self.current = ""
         self.code = None
@@ -36,7 +37,12 @@ class Observer:
             return self.trace
         filename = frame.f_code.co_filename
         if filename not in self.index:
-            self.index[filename] = self.files.get(os.path.normcase(filename))
+            # Python may retain an alias (including Windows short paths) in co_filename.
+            # Resolve only potential targets and cache the result per source filename.
+            key = os.path.normcase(filename)
+            if key not in self.files and os.path.basename(key) in self.names:
+                key = os.path.normcase(os.path.realpath(filename))
+            self.index[filename] = self.files.get(key)
         target = self.index[filename]
         if target is None:
             return None
